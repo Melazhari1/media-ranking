@@ -6,7 +6,7 @@ use App\Cache\FileCache;
 use App\Http\HttpException;
 use App\Http\RateLimiter;
 use App\Media\PosterStore;
-use App\Metadata\JikanClient;
+use App\Metadata\MalClient;
 use App\Metadata\MetadataResult;
 use App\Metadata\MetadataService;
 use App\Metadata\TitleMatcher;
@@ -28,47 +28,82 @@ final class MetadataTest extends TestCase
     private function service(FakeHttpClient $http, ?string $tmdbKey = 'k'): MetadataService
     {
         return new MetadataService(
-            new JikanClient($http, new RateLimiter($this->dir, 'jikan', [1 => 1000])),
+            new MalClient($http, new RateLimiter($this->dir, 'mal', [1 => 1000]), 'client'),
             new TmdbClient($http, $tmdbKey),
             new FileCache($this->dir, 'metadata'),
         );
     }
 
-    public function testJikanAnimeMapping(): void
+    private function mal(FakeHttpClient $http = new FakeHttpClient(), ?string $id = 'client'): MalClient
     {
-        $r = (new JikanClient(new FakeHttpClient(), new RateLimiter($this->dir, 'j', [1 => 99])))->map('anime', FakeHttpClient::jikanAnime(5114, 'Fullmetal Alchemist: Brotherhood', ['rating' => 'R - 17+ (violence & profanity)', 'episodes' => 64]));
+        return new MalClient($http, new RateLimiter($this->dir, 'mal', [1 => 1000]), $id);
+    }
+
+    public function testMalAnimeMapping(): void
+    {
+        $r = $this->mal()->map('anime', FakeHttpClient::malAnime(5114, 'Fullmetal Alchemist: Brotherhood', [
+            'rating' => 'r', 'num_episodes' => 64, 'average_episode_duration' => 1460,
+            'alternative_titles' => ['synonyms' => ['FMA:B'], 'en' => 'FMA Brotherhood', 'ja' => '鋼の錬金術師'],
+        ]));
         self::assertSame('mal_anime', $r->externalSource);
         self::assertSame('5114', $r->externalId);
         self::assertSame('Anime Series', $r->category);
-        self::assertSame(64, $r->total);
-        self::assertSame('episode', $r->unit);
+        self::assertSame([64, 'episode'], [$r->total, $r->unit]);
+        self::assertSame(['runtime_min' => 24], $r->details);
         self::assertSame('R', $r->ageRating);
         self::assertSame(8.5, $r->publicScore);
+        self::assertSame(2020, $r->year);
         self::assertSame(['Action', 'Drama', 'Military'], $r->genres);
+        self::assertSame(['Fullmetal Alchemist: Brotherhood', 'FMA Brotherhood', '鋼の錬金術師', 'FMA:B'], $r->titles);
         self::assertStringNotContainsString('MAL Rewrite', $r->synopsis);
         self::assertStringStartsWith('https://cdn.myanimelist.net/', $r->posterUrl);
     }
 
-    public function testJikanMangaNovelUsesVolumes(): void
+    public function testMalTypesAndUnknownValues(): void
     {
-        $r = (new JikanClient(new FakeHttpClient(), new RateLimiter($this->dir, 'j', [1 => 99])))->map('manga', [
-            'mal_id' => 1, 'title' => 'Overlord', 'type' => 'Light Novel', 'chapters' => null, 'volumes' => 16,
-            'published' => ['from' => '2012-07-30T00:00:00+00:00'], 'score' => 8.4, 'images' => ['jpg' => []],
-        ]);
-        self::assertSame('mal_manga', $r->externalSource);
-        self::assertSame('Light Novel', $r->category);
-        self::assertSame(16, $r->total);
-        self::assertSame('volume', $r->unit);
-        self::assertSame(2012, $r->year);
-        self::assertNull($r->ageRating);
+        $type = fn (string $t) => $this->mal()->map('anime', ['id' => 1, 'title' => 'X', 'media_type' => $t])->category;
+        self::assertSame(['Anime Movie', 'TV Special', 'ONA', 'PV', null], array_map($type, ['movie', 'tv_special', 'ona', 'pv', 'unknown']));
+        $r = $this->mal()->map('anime', ['id' => 1, 'title' => 'X', 'num_episodes' => 0, 'average_episode_duration' => 0]);
+        self::assertSame([null, null, null, null, []], [$r->total, $r->year, $r->publicScore, $r->ageRating, $r->details], '0 means unknown');
     }
 
-    public function testRatingMap(): void
+    public function testMalNovelUsesVolumes(): void
     {
-        self::assertSame('Rx', JikanClient::mapRating('Rx - Hentai'));
-        self::assertSame('R+', JikanClient::mapRating('R+ - Mild Nudity'));
-        self::assertSame('G', JikanClient::mapRating('G - All Ages'));
-        self::assertNull(JikanClient::mapRating('None'));
+        $r = $this->mal()->map('manga', ['id' => 1, 'title' => 'Overlord', 'media_type' => 'light_novel', 'num_chapters' => 0, 'num_volumes' => 16, 'start_date' => '2012-07', 'mean' => 8.4]);
+        self::assertSame(['mal_manga', 'Light Novel', 16, 'volume', 2012, null], [$r->externalSource, $r->category, $r->total, $r->unit, $r->year, $r->ageRating]);
+        self::assertSame('Manhwa', $this->mal()->map('manga', ['id' => 1, 'title' => 'X', 'media_type' => 'manhwa'])->category);
+    }
+
+    public function testMalSearchSendsTheClientIdInAHeaderAndDropsExplicitTitles(): void
+    {
+        $http = new FakeHttpClient(['#v2/anime\?#' => FakeHttpClient::malList(FakeHttpClient::malAnime(1, 'Fine'), FakeHttpClient::malAnime(2, 'Explicit', ['nsfw' => 'black']))]);
+        $found = $this->mal($http, 'my-client')->search('anime', str_repeat('long title ', 20));
+        self::assertSame(['Fine'], array_map(fn ($r) => $r->title, $found));
+        self::assertSame('my-client', $http->headers['X-MAL-CLIENT-ID']);
+        self::assertStringNotContainsString('my-client', $http->requests[0]);
+        parse_str((string) parse_url($http->requests[0], PHP_URL_QUERY), $q);
+        self::assertSame(64, strlen($q['q']));
+        self::assertSame([], $this->mal($http)->search('anime', 'ab'));
+        self::assertCount(1, $http->requests, 'too short: not sent');
+    }
+
+    public function testWrongMalClientIdIsAnOutageButARefusedSearchIsNot(): void
+    {
+        $reply = fn (string $message) => $this->service(new FakeHttpClient(['#myanimelist#' => fn () => new HttpException($message, 400)]))->search('Monster ' . $message, 'anime');
+        $res = $reply('HTTP 400 from api.myanimelist.net: Invalid client id');
+        self::assertTrue($res['failed']);
+        self::assertStringContainsString('MAL_CLIENT_ID in .env.local is not valid', $res['warnings'][0]);
+        self::assertFalse($reply('HTTP 400 from api.myanimelist.net: invalid q')['failed']);
+    }
+
+    public function testMalNotConfiguredGivesWarningNotError(): void
+    {
+        $http = new FakeHttpClient();
+        $svc = new MetadataService($this->mal($http, null), new TmdbClient($http, null), new FileCache($this->dir, 'metadata'));
+        $res = $svc->search('Monster', 'anime');
+        self::assertStringContainsString('MAL_CLIENT_ID', $res['warnings'][0]);
+        self::assertFalse($res['failed']);
+        self::assertSame([], $http->requests);
     }
 
     public function testTmdbMappingAndCertification(): void
@@ -98,7 +133,7 @@ final class MetadataTest extends TestCase
 
     public function testSearchIsCachedServerSide(): void
     {
-        $http = new FakeHttpClient(['#api\.jikan\.moe/v4/anime\?#' => ['data' => [FakeHttpClient::jikanAnime(1, 'Monster')]]]);
+        $http = new FakeHttpClient(['#api\.myanimelist\.net/v2/anime\?#' => FakeHttpClient::malList(FakeHttpClient::malAnime(1, 'Monster'))]);
         $svc = $this->service($http);
         $a = $svc->search('Monster', 'anime');
         $b = $svc->search('monster', 'anime');
@@ -109,7 +144,7 @@ final class MetadataTest extends TestCase
 
     public function testTmdbNotConfiguredGivesWarningNotError(): void
     {
-        $http = new FakeHttpClient(['#jikan#' => ['data' => []]]);
+        $http = new FakeHttpClient(['#myanimelist#' => ['data' => []]]);
         $res = $this->service($http, null)->search('Alien', 'all');
         self::assertSame([], $res['results']);
         self::assertStringContainsString('TMDB_API_KEY', $res['warnings'][0]);
@@ -118,10 +153,11 @@ final class MetadataTest extends TestCase
 
     public function testProviderFailureBecomesWarning(): void
     {
-        $http = new FakeHttpClient(['#jikan#' => fn () => new HttpException('HTTP 429', 429)]);
+        $http = new FakeHttpClient(['#myanimelist#' => fn () => new HttpException('HTTP 429', 429)]);
         $res = $this->service($http)->search('Naruto', 'anime');
         self::assertSame([], $res['results']);
         self::assertStringContainsString('429', $res['warnings'][0]);
+        self::assertTrue($res['failed']);
     }
 
     public function testTmdbKeyNeverInResults(): void

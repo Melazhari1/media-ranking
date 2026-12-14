@@ -56,7 +56,8 @@ final class MetadataApplier
         if ($m->unit && $want('progress_unit')) {
             $set['progress_unit'] = $m->unit;
         }
-        if ($m->publicScore && (!$onlyMissing || $row['public_score'] === null)) {
+        // Older rows have their score in score_mal only: that counts as filled.
+        if ($m->publicScore && (!$onlyMissing || ($row['public_score'] === null && (float) $row['score_mal'] <= 0))) {
             $set['public_score'] = $m->publicScore;
             $set['score_source'] = $m->scoreSource ?? 'manual';
             $set['score_mal'] = $m->publicScore; // legacy mirror

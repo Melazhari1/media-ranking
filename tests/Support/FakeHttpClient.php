@@ -9,6 +9,8 @@ use App\Http\HttpException;
 final class FakeHttpClient implements HttpClient
 {
     public array $requests = [];
+    /** @var array<string,string> headers of the last getJson() */
+    public array $headers = [];
 
     /** @param array<string, array|callable|string> $routes regex => JSON array | callable(url) | raw bytes for getBytes */
     public function __construct(public array $routes = [])
@@ -17,6 +19,7 @@ final class FakeHttpClient implements HttpClient
 
     public function getJson(string $url, array $headers = []): array
     {
+        $this->headers = $headers;
         $this->requests[] = $url;
         foreach ($this->routes as $pattern => $response) {
             if (preg_match($pattern, $url)) {
@@ -55,14 +58,21 @@ final class FakeHttpClient implements HttpClient
         return (string) ob_get_clean();
     }
 
-    public static function jikanAnime(int $id, string $title, array $over = []): array
+    /** One anime as the MyAnimeList API v2 returns it. */
+    public static function malAnime(int $id, string $title, array $over = []): array
     {
         return $over + [
-            'mal_id' => $id, 'title' => $title, 'title_english' => null, 'titles' => [['type' => 'Default', 'title' => $title]],
-            'type' => 'TV', 'episodes' => 24, 'score' => 8.5, 'year' => 2020, 'aired' => ['from' => '2020-04-01T00:00:00+00:00'],
-            'rating' => 'PG-13 - Teens 13 or older', 'synopsis' => "Synopsis of $title.\n\n[Written by MAL Rewrite]",
-            'images' => ['jpg' => ['large_image_url' => "https://cdn.myanimelist.net/images/anime/1/$id.jpg"]],
-            'genres' => [['name' => 'Action'], ['name' => 'Drama']], 'themes' => [['name' => 'Military']], 'demographics' => [],
+            'id' => $id, 'title' => $title, 'main_picture' => ['medium' => "https://cdn.myanimelist.net/images/anime/1/$id.jpg", 'large' => "https://cdn.myanimelist.net/images/anime/1/{$id}l.jpg"],
+            'alternative_titles' => ['synonyms' => [], 'en' => '', 'ja' => ''], 'start_date' => '2020-04-01',
+            'synopsis' => "Synopsis of $title.\n\n[Written by MAL Rewrite]", 'mean' => 8.5, 'nsfw' => 'white', 'media_type' => 'tv',
+            'genres' => [['id' => 1, 'name' => 'Action'], ['id' => 8, 'name' => 'Drama'], ['id' => 38, 'name' => 'Military']],
+            'num_episodes' => 24, 'average_episode_duration' => 1440, 'start_season' => ['year' => 2020, 'season' => 'spring'], 'rating' => 'pg_13',
         ];
+    }
+
+    /** A search response. */
+    public static function malList(array ...$nodes): array
+    {
+        return ['data' => array_map(fn ($n) => ['node' => $n], $nodes), 'paging' => []];
     }
 }

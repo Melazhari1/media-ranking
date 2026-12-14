@@ -4,7 +4,7 @@ namespace App\Http;
 
 /**
  * Cross-process sliding-window limiter backed by a locked file in var/.
- * Jikan allows ~3 requests/second and 60/minute: new RateLimiter($dir, 'jikan', [1 => 3, 60 => 60]).
+ * One request a second and 60 a minute: new RateLimiter($dir, 'mal', [1 => 1, 60 => 60]).
  */
 final class RateLimiter
 {

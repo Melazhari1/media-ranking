@@ -164,7 +164,7 @@ php bin/console app:set-categories types.csv
 
 Re-matches items without an external id whose public score is missing, or whose poster is missing, tiny
 (< 4 KB), low-resolution (< 150 px wide) or from a watermarked stock site (`alamy`). Anime/manga categories
-search Jikan, animation and live action search TMDB, unknown types search both.
+search MyAnimeList, animation and live action search TMDB, unknown types search both.
 
 - Confidence ≥ `--min-confidence` (default 0.9) → applied, **filling empty fields only** (poster only when
   it has a quality problem). Status, my rating, notes and progress are never touched.
@@ -178,7 +178,12 @@ php bin/console app:backfill-metadata                         # resumable (var/c
 php bin/console app:backfill-metadata --ids=12,34 --include-matched
 ```
 
-Jikan is limited to 3 requests/s and 60/min (enforced across processes), so ~10 000 candidates take ≈ 3 h.
+`--in-list` limits the run to titles in your list; `--missing-details` also picks titles without a synopsis or genres.
+When a provider is down the run stops by itself without skipping titles; run the same command again to continue.
+
+MyAnimeList needs a free `MAL_CLIENT_ID` (create it on <https://myanimelist.net/apiconfig>) in `.env.local`. The app sends
+at most 60 requests a minute (enforced across processes), so ~10 000 candidates take ≈ 3 h. Jikan, used before, closed
+on 1 October 2026.
 TMDB needs `TMDB_API_KEY` in `.env` (a v3 key or a v4 read token); it is only ever used server-side.
 
 ### `app:import` / `app:export`
@@ -207,7 +212,7 @@ Updates never blank out existing values and never overwrite existing notes.
 | `POST api.php?action=update_tracking&id=N` | JSON with any of `progress_current`, `progress_total`, `progress_unit` (`episode`/`chapter`/`volume`/`page`), `started_at`, `finished_at` (`YYYY-MM-DD`), `rewatch_count`. Partial; validated (400 on error). Returns the updated row |
 | `GET api.php?order_by=m.year ASC\|DESC` | Now numeric via `release_year`; unknown years (`N/A`) last |
 | any write with an unknown `status` | 400 |
-| `GET ?action=lookup&q=…&type=anime\|manga\|movie\|tv\|screen\|all\|auto[&category=…]` | Auto-fill suggestions (Jikan/TMDB), cached 24 h server-side; `warnings` explains a missing TMDB key or a provider outage |
+| `GET ?action=lookup&q=…&type=anime\|manga\|movie\|tv\|screen\|all\|auto[&category=…]` | Auto-fill suggestions (MyAnimeList/TMDB), cached 24 h server-side; `warnings` explains a missing TMDB key or a provider outage |
 | `GET ?action=lookup_details&source=mal_anime\|mal_manga\|tmdb_movie\|tmdb_tv&id=N` | Full metadata + matching `category_id` / `rating_id`; 502 when the provider is down |
 | `POST api.php[?id=N]` extras | `image_url` (poster from MAL/TMDB CDNs only), `external_source`, `external_id`, `synopsis`, `backdrop_url`, `genres` (array/JSON), `tags`, tracking fields, `runtime_min`, `page_count`, `chapter_count`, `volume_count`, `isbn13`, `original_language`, `country`, `external_ids` (JSON `{source: id}`, '' removes one) |
 | `POST ?action=progress&id=N` `{by}` | +N progress; starts tracking (status → Watching/Reading, `started_at`). Returns `reached_total` |

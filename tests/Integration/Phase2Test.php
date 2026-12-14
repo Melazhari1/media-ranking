@@ -26,6 +26,7 @@ final class Phase2Test extends DatabaseTestCase
 
     private function services(FakeHttpClient $http): Services
     {
+        putenv('MAL_CLIENT_ID=test');
         putenv('MMR_VAR_DIR=' . $this->varDir);
         putenv('MMR_MEDIA_DIR=' . $this->varDir . '/medias');
         return new Services(self::$pdo, dirname(__DIR__, 2), $http, fn () => null);
@@ -33,6 +34,7 @@ final class Phase2Test extends DatabaseTestCase
 
     protected function tearDown(): void
     {
+        putenv('MAL_CLIENT_ID');
         putenv('MMR_VAR_DIR');
         putenv('MMR_MEDIA_DIR');
         parent::tearDown();
@@ -98,7 +100,7 @@ final class Phase2Test extends DatabaseTestCase
         file_put_contents($this->varDir . '/medias/ok.jpg', FakeHttpClient::jpeg());
 
         $http = new FakeHttpClient([
-            '#jikan\.moe/v4/anime\?#' => ['data' => [FakeHttpClient::jikanAnime(19, 'Monster', ['year' => 2004, 'episodes' => 74])]],
+            '#myanimelist\.net/v2/anime\?#' => FakeHttpClient::malList(FakeHttpClient::malAnime(19, 'Monster', ['start_season' => ['year' => 2004], 'num_episodes' => 74])),
             '#cdn\.myanimelist\.net#' => FakeHttpClient::jpeg(),
         ]);
         $s = $this->services($http);
@@ -129,9 +131,52 @@ final class Phase2Test extends DatabaseTestCase
         $csv = file($review[0], FILE_IGNORE_NEW_LINES);
         $csv[1] = preg_replace('/,$/', ',yes', $csv[1]);
         file_put_contents($review[0], implode("\n", $csv));
-        $http->routes['#jikan\.moe/v4/anime/19#'] = ['data' => FakeHttpClient::jikanAnime(19, 'Monster')];
+        $http->routes['#myanimelist\.net/v2/anime/19#'] = FakeHttpClient::malAnime(19, 'Monster');
         $t->execute(['--apply-review' => $review[0]]);
         self::assertSame('19', $this->fetchRow($fuzzy)['external_id']);
+    }
+
+    public function testBackfillStopsWhenTheProviderIsDownAndSkipsNothing(): void
+    {
+        $first  = $this->insertRaw(['title' => 'Monster', 'year' => '2004-Q2']);
+        $second = $this->insertRaw(['title' => 'Akira', 'year' => '2004-Q2']);
+        $down = true;
+        $http = new FakeHttpClient([
+            '#q=Monster#' => FakeHttpClient::malList(FakeHttpClient::malAnime(19, 'Monster', ['start_season' => ['year' => 2004]])),
+            '#q=Akira#' => function () use (&$down) {
+                return $down ? new \App\Http\HttpException('timeout') : FakeHttpClient::malList(FakeHttpClient::malAnime(47, 'Akira', ['start_season' => ['year' => 2004]]));
+            },
+            '#cdn\.myanimelist\.net#' => FakeHttpClient::jpeg(),
+        ]);
+        $t = new CommandTester(new BackfillMetadataCommand($this->services($http)));
+
+        self::assertSame(1, $t->execute([]));
+        self::assertStringContainsString('No title was skipped', $t->getDisplay());
+        self::assertCount(3, preg_grep('#q=Akira#', $http->requests), 'tried three times');
+        self::assertSame('19', $this->fetchRow($first)['external_id']);
+
+        $down = false;
+        $t->execute([]);
+        $t->assertCommandIsSuccessful();
+        self::assertSame('47', $this->fetchRow($second)['external_id'], 'the next run continues with the failed title');
+        self::assertCount(1, preg_grep('#q=Monster#', $http->requests));
+    }
+
+    public function testBackfillInListWithMissingDetails(): void
+    {
+        mkdir($this->varDir . '/medias', 0777, true);
+        file_put_contents($this->varDir . '/medias/ok.jpg', FakeHttpClient::jpeg());
+        $fine = ['year' => '2004-Q2', 'score_mal' => 7, 'image' => 'ok.jpg']; // score in the old column only, like most rows
+        $mine  = $this->insertRaw(['title' => 'Monster', 'status' => 'Watched'] + $fine);
+        $other = $this->insertRaw(['title' => 'Monster'] + $fine);
+        $http = new FakeHttpClient(['#v2/anime#' => FakeHttpClient::malList(FakeHttpClient::malAnime(19, 'Monster', ['start_season' => ['year' => 2004]]))]);
+        $t = new CommandTester(new BackfillMetadataCommand($this->services($http)));
+        $t->execute(['--in-list' => true]);
+        self::assertNull($this->fetchRow($mine)['external_id'], 'score and poster are fine');
+        $t->execute(['--in-list' => true, '--missing-details' => true]);
+        self::assertStringStartsWith('Synopsis', $this->fetchRow($mine)['synopsis']);
+        self::assertSame(['ok.jpg', 7.0], [$this->fetchRow($mine)['image'], (float) $this->m->getMediaById($mine)['public_score']], 'score and poster are kept');
+        self::assertNull($this->fetchRow($other)['external_id']);
     }
 
     // ── stats ────────────────────────────────────────────────────────────────

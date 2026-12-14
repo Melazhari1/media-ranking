@@ -48,7 +48,7 @@ try {
     http_response_code($e->status);
     echo json_encode(["status" => "error", "message" => $e->getMessage()]);
 } catch (App\Http\HttpException $e) {
-    // Upstream metadata provider (Jikan/TMDB) unreachable or erroring
+    // Upstream metadata provider (MyAnimeList/TMDB) unreachable or erroring
     http_response_code(502);
     echo json_encode(["status" => "error", "message" => "Metadata provider unavailable: " . $e->getMessage()]);
 } catch (InvalidArgumentException $e) {

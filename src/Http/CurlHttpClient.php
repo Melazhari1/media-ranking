@@ -12,7 +12,9 @@ final class CurlHttpClient implements HttpClient
     {
         [$body, $status] = $this->request($url, $headers + ['Accept' => 'application/json']);
         if ($status < 200 || $status >= 300) {
-            throw new HttpException("HTTP $status from " . parse_url($url, PHP_URL_HOST), $status);
+            $reason = json_decode($body, true)['message'] ?? '';
+            $reason = is_string($reason) && $reason !== '' ? ': ' . mb_substr($reason, 0, 200) : '';
+            throw new HttpException("HTTP $status from " . parse_url($url, PHP_URL_HOST) . $reason, $status);
         }
         $data = json_decode($body, true);
         if (!is_array($data)) {

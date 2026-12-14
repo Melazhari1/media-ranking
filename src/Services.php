@@ -7,7 +7,7 @@ use App\Http\CurlHttpClient;
 use App\Http\HttpClient;
 use App\Http\RateLimiter;
 use App\Media\PosterStore;
-use App\Metadata\JikanClient;
+use App\Metadata\MalClient;
 use App\Metadata\MetadataApplier;
 use App\Metadata\MetadataService;
 use App\Metadata\TmdbClient;
@@ -39,6 +39,12 @@ final class Services
     {
         $v = $_ENV[$key] ?? $_SERVER[$key] ?? getenv($key);
         return ($v === false || $v === null || $v === '') ? $default : (string) $v;
+    }
+
+    /** Waits between retries; replaced in tests. */
+    public function pause(float $seconds): void
+    {
+        $this->sleep ? ($this->sleep)($seconds) : usleep((int) ($seconds * 1_000_000));
     }
 
     public function varDir(): string
@@ -114,7 +120,7 @@ final class Services
     public function metadata(): MetadataService
     {
         return $this->once('metadata', fn () => new MetadataService(
-            new JikanClient($this->http(), new RateLimiter($this->varDir(), 'jikan', [1 => 3, 60 => 60], $this->sleep)),
+            new MalClient($this->http(), new RateLimiter($this->varDir(), 'mal', [1 => 1, 60 => 60], $this->sleep), self::env('MAL_CLIENT_ID')),
             new TmdbClient($this->http(), self::env('TMDB_API_KEY')),
             $this->cache('metadata'),
         ));

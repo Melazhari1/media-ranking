@@ -6,7 +6,6 @@ use App\Domain\MediaStatus;
 use App\Domain\MediaType;
 use App\Domain\ProgressUnit;
 use App\Import\Parsers;
-use App\Metadata\JikanClient;
 use App\Repository\DetailsRepository;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -57,9 +56,6 @@ final class MediaTypeTest extends TestCase
         self::assertSame('Animated Series', MediaType::fromTmdb(true, true, 'en'));
         self::assertSame('Movie', MediaType::fromTmdb(false, false, 'ja'), 'a Japanese film is not anime');
         self::assertSame('Miniseries', MediaType::fromTmdb(true, false, 'en', true));
-        self::assertSame(115, JikanClient::minutes('1 hr 55 min'));
-        self::assertSame(24, JikanClient::minutes('24 min per ep'));
-        self::assertNull(JikanClient::minutes('Unknown'));
     }
 
     public function testOldExportsKeepTheirMeaning(): void

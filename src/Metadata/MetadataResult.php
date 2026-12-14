@@ -3,7 +3,7 @@
 namespace App\Metadata;
 
 /**
- * Provider-independent metadata for one title (Jikan anime/manga or TMDB movie/tv).
+ * Provider-independent metadata for one title (MyAnimeList anime/manga or TMDB movie/tv).
  * external_source: mal_anime | mal_manga | tmdb_movie | tmdb_tv
  */
 final class MetadataResult
