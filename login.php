@@ -75,7 +75,7 @@ if (!$auth->hasPassword()) {
             if (t === 'dark' || (t === null && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark-theme');
         } catch (e) { /* storage blocked */ }
     </script>
-    <link rel="stylesheet" href="<?= $h($base) ?>styles.css?v=2.1.1">
+    <link rel="stylesheet" href="<?= $h($base) ?>styles.css?v=2.1.2">
     <style>
         body { display: grid; place-items: center; padding: 1rem; }
         .login { width: 100%; max-width: 22rem; background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.75rem; display: grid; gap: .9rem; line-height: 1.5; }

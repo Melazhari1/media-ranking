@@ -25,7 +25,8 @@ abstract class WebTestCase extends DatabaseTestCase
             'MMR_MEDIA_DIR'     => sys_get_temp_dir() . '/mmr-api-media-' . getmypid(),
         ] + getenv();
         self::$server = proc_open(
-            [PHP_BINARY, '-S', '127.0.0.1:' . self::$port, '-t', $root],
+            // E in variables_order: the test password must win over the one in a developer's .env.local.
+            [PHP_BINARY, '-d', 'variables_order=EGPCS', '-S', '127.0.0.1:' . self::$port, '-t', $root],
             [1 => ['file', sys_get_temp_dir() . '/mmr-test-server.log', 'a'], 2 => ['file', sys_get_temp_dir() . '/mmr-test-server.log', 'a']],
             $pipes,
             $root,

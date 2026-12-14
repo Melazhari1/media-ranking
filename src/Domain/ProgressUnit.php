@@ -23,12 +23,6 @@ enum ProgressUnit: string
     /** Sensible default unit for a category name. */
     public static function defaultFor(?string $categoryName): self
     {
-        $c = strtolower(trim((string) $categoryName));
-        return match (true) {
-            in_array($c, ['manga', 'manhwa', 'manhua', 'web novel'], true) => self::Chapter,
-            in_array($c, ['light novel', 'novel'], true)                    => self::Volume,
-            $c === 'book'                                                   => self::Page,
-            default                                                         => self::Episode,
-        };
+        return MediaType::progressUnit($categoryName);
     }
 }

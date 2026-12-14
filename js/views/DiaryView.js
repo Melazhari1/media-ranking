@@ -1,8 +1,8 @@
 // /diary — timeline of finished items and logged rewatches, grouped by month.
-import { api } from '../api.js?v=2.1.1';
-import { Icon, StatusBadge } from '../components/common.js?v=2.1.1';
-import { posterUrl, isAdult, mediaPath, formatDate, categoryName, myScore } from '../format.js?v=2.1.1';
-import { mediaVersion } from '../store.js?v=2.1.1';
+import { api } from '../api.js?v=2.1.2';
+import { Icon, StatusBadge } from '../components/common.js?v=2.1.2';
+import { posterUrl, isAdult, mediaPath, formatDate, categoryName, myScore } from '../format.js?v=2.1.2';
+import { mediaVersion } from '../store.js?v=2.1.2';
 
 const { ref, computed, watch, onMounted } = Vue;
 

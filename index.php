@@ -8,7 +8,7 @@ require_once __DIR__ . '/bootstrap.php';
 use App\Security\Auth;
 use App\Services;
 
-const ASSET_VERSION = '2.1.1'; // keep in sync with the ?v= used by the JS imports
+const ASSET_VERSION = '2.1.2'; // keep in sync with the ?v= used by the JS imports
 
 $h = static fn ($s) => htmlspecialchars((string) $s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 

@@ -203,7 +203,7 @@ final class Phase2Test extends DatabaseTestCase
     private function import(): ImportService
     {
         $s = $this->services(new FakeHttpClient());
-        return new ImportService(self::$pdo, $this->m, $s->lookups(), $s->tags(), $s->genres(), $this->varDir);
+        return new ImportService(self::$pdo, $this->m, $s->lookups(), $s->tags(), $s->genres(), $s->details(), $this->varDir);
     }
 
     private const MAL_XML = <<<'XML'
@@ -291,7 +291,7 @@ XML;
         $this->m->updateTracking($id, ['progress_current' => 3, 'progress_total' => 10]);
         $s = $this->services(new FakeHttpClient());
         $s->tags()->setForMedia($id, ['comfy']);
-        $export = new ExportService($this->m, $s->genres(), $s->tags());
+        $export = new ExportService($this->m, $s->genres(), $s->tags(), $s->details());
 
         $json = fopen('php://memory', 'w+');
         self::assertSame(1, $export->writeJson($json, []));

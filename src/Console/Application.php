@@ -10,6 +10,7 @@ use App\Console\Command\NormalizeTitlesCommand;
 use App\Console\Command\PurgeDeletedCommand;
 use App\Console\Command\ReportUncategorizedCommand;
 use App\Console\Command\ResetImportedRatingsCommand;
+use App\Console\Command\SetCategoriesCommand;
 use App\Console\Command\SetPasswordCommand;
 use App\Services;
 use Database;
@@ -42,6 +43,7 @@ final class Application extends BaseApplication
             new BackfillMetadataCommand($services),
             new ImportCommand($services),
             new ExportCommand($services),
+            new SetCategoriesCommand($services),
             new SetPasswordCommand($services->rootDir),
         ]);
 

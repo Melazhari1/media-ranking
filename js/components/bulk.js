@@ -1,9 +1,9 @@
 // Sticky bulk-action bar (selection mode). One batch endpoint for every operation.
-import { api } from '../api.js?v=2.1.1';
-import { Icon, Modal } from './common.js?v=2.1.1';
-import { TagInput } from './forms.js?v=2.1.1';
-import { lookups, ui, confirmDialog, showToast, bumpMedia, loadTags } from '../store.js?v=2.1.1';
-import { STATUSES } from '../status.js?v=2.1.1';
+import { api } from '../api.js?v=2.1.2';
+import { Icon, Modal } from './common.js?v=2.1.2';
+import { TagInput } from './forms.js?v=2.1.2';
+import { lookups, categoryGroups, ui, confirmDialog, showToast, bumpMedia, loadTags } from '../store.js?v=2.1.2';
+import { STATUSES } from '../status.js?v=2.1.2';
 
 const { ref, computed } = Vue;
 
@@ -79,7 +79,7 @@ export const BulkBar = {
             });
         };
 
-        return { busy, tagModal, tags, n, lookups, ui, statusChoices, onSelect, addTags, remove };
+        return { busy, tagModal, tags, n, lookups, categoryGroups, ui, statusChoices, onSelect, addTags, remove };
     },
     template: `
     <div class="bulk-bar" role="region" aria-label="Bulk actions">
@@ -91,7 +91,9 @@ export const BulkBar = {
         </select>
         <select @change="onSelect($event, 'set_category', 'Category')" :disabled="busy" aria-label="Set category">
             <option value="">Category…</option>
-            <option v-for="c in lookups.categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+            <optgroup v-for="g in categoryGroups" :key="g.label" :label="g.label">
+                <option v-for="c in g.items" :key="c.id" :value="c.id">{{ c.name }}</option>
+            </optgroup>
         </select>
         <select @change="onSelect($event, 'set_rating', 'Rating')" :disabled="busy" aria-label="Set age rating">
             <option value="">Rating…</option>

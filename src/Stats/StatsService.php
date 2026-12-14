@@ -44,6 +44,11 @@ final class StatsService
              WHERE ' . self::IN_LIST . ' GROUP BY category ORDER BY n DESC'
         ));
 
+        $byMedium = array_map(fn ($r) => ['medium' => $r['medium'], 'count' => (int) $r['n']], $q(
+            'SELECT c.medium, COUNT(*) n FROM media m LEFT JOIN categories c ON c.id = m.category_id
+             WHERE ' . self::IN_LIST . ' GROUP BY c.medium ORDER BY n DESC'
+        ));
+
         $ratings = $q('SELECT ROUND(AVG(m.score), 2) my_avg, COUNT(*) n,
                               ROUND(AVG(' . self::PUBLIC . '), 2) public_avg,
                               SUM(' . self::PUBLIC . ' IS NOT NULL) public_n
@@ -94,6 +99,7 @@ final class StatsService
                 'by_status'   => $byStatus,
                 'by_group'    => $byGroup,
                 'by_category' => $byCategory,
+                'by_medium'   => $byMedium,
             ],
             'ratings' => [
                 'my_avg'        => $ratings['my_avg'] !== null ? (float) $ratings['my_avg'] : null,

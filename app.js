@@ -1,16 +1,16 @@
 // MMR — root app: router, header, global modals.
 // Internal modules are imported with the same ?v= everywhere (one instance each); bump it on deploy.
-import { Icon, ConfirmHost, ToastHost } from './js/components/common.js?v=2.1.1';
-import { MediaFormModal } from './js/components/forms.js?v=2.1.1';
-import { ImportExportModal, PickOneModal, AddToListModal } from './js/components/modals.js?v=2.1.1';
-import { SettingsModal } from './js/components/settings.js?v=2.1.1';
-import { HomeView } from './js/views/HomeView.js?v=2.1.1';
-import { DetailView } from './js/views/DetailView.js?v=2.1.1';
-import { StatsView } from './js/views/StatsView.js?v=2.1.1';
-import { DiaryView } from './js/views/DiaryView.js?v=2.1.1';
-import { ListsView } from './js/views/ListsView.js?v=2.1.1';
-import { prefs, filters, modals, ui, openForm, loadLookups, showToast, mediaVersion } from './js/store.js?v=2.1.1';
-import { mediaPath } from './js/format.js?v=2.1.1';
+import { Icon, ConfirmHost, ToastHost } from './js/components/common.js?v=2.1.2';
+import { MediaFormModal } from './js/components/forms.js?v=2.1.2';
+import { ImportExportModal, PickOneModal, AddToListModal } from './js/components/modals.js?v=2.1.2';
+import { SettingsModal } from './js/components/settings.js?v=2.1.2';
+import { HomeView } from './js/views/HomeView.js?v=2.1.2';
+import { DetailView } from './js/views/DetailView.js?v=2.1.2';
+import { StatsView } from './js/views/StatsView.js?v=2.1.2';
+import { DiaryView } from './js/views/DiaryView.js?v=2.1.2';
+import { ListsView } from './js/views/ListsView.js?v=2.1.2';
+import { prefs, filters, modals, ui, openForm, loadLookups, showToast, mediaVersion } from './js/store.js?v=2.1.2';
+import { mediaPath } from './js/format.js?v=2.1.2';
 
 const { createApp, ref, watch } = Vue;
 const { createRouter, createWebHistory } = VueRouter;

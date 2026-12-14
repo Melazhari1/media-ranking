@@ -9,7 +9,7 @@ use InvalidArgumentException;
  * so existing rows need no conversion. NULL / '' means "not in list".
  *
  * Watch/Read pairs are the same state with a category-aware label
- * (Book, Manga, Light Novel, Novel use the "Read" wording).
+ * (books and comics use the "Read" wording, see MediaType).
  */
 enum MediaStatus: string
 {
@@ -22,8 +22,6 @@ enum MediaStatus: string
     case OnHold      = 'On Hold';
     case Dropped     = 'Dropped';
     case Rewatching  = 'Rewatching';
-
-    public const READING_CATEGORIES = ['book', 'manga', 'light novel', 'novel', 'manhwa', 'manhua'];
 
     /** Parse request input. Empty / 'null' → null; unknown values throw. */
     public static function fromInput(mixed $value): ?self
@@ -91,7 +89,7 @@ enum MediaStatus: string
 
     public static function isReadingCategory(?string $categoryName): bool
     {
-        return in_array(strtolower(trim((string) $categoryName)), self::READING_CATEGORIES, true);
+        return MediaType::isPrint($categoryName);
     }
 
     /** @return string[] */

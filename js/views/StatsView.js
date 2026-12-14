@@ -1,9 +1,9 @@
 // /stats dashboard — one aggregated, cached endpoint.
-import { api } from '../api.js?v=2.1.1';
-import { Icon } from '../components/common.js?v=2.1.1';
-import { GROUPS, GROUP_ORDER } from '../status.js?v=2.1.1';
-import { formatNumber, unitPlural } from '../format.js?v=2.1.1';
-import { mediaVersion } from '../store.js?v=2.1.1';
+import { api } from '../api.js?v=2.1.2';
+import { Icon } from '../components/common.js?v=2.1.2';
+import { GROUPS, GROUP_ORDER } from '../status.js?v=2.1.2';
+import { formatNumber, unitPlural, mediumLabel } from '../format.js?v=2.1.2';
+import { mediaVersion } from '../store.js?v=2.1.2';
 
 const { ref, reactive, computed, onMounted, watch } = Vue;
 
@@ -64,6 +64,8 @@ export const StatsView = {
         });
         const inList = computed(() => data.value?.totals.in_list || 0);
         const categories = computed(() => (data.value?.totals.by_category || []).slice(0, 10));
+        const mediums = computed(() => (data.value?.totals.by_medium || []).map(m => ({ ...m, label: mediumLabel(m.medium) })));
+        const mediumMax = computed(() => niceMax(Math.max(1, ...mediums.value.map(m => m.count))));
         const categoryMax = computed(() => niceMax(Math.max(1, ...categories.value.map(c => c.count))));
         const dist = computed(() => (data.value?.ratings.distribution || []).map((count, score) => ({ score, count })).slice(1));
         const distMax = computed(() => niceMax(Math.max(1, ...dist.value.map(d => d.count))));
@@ -82,7 +84,7 @@ export const StatsView = {
         });
 
         return {
-            data, error, asTables, tip, showTip, hideTip, groups, inList, categories, categoryMax, dist, distMax,
+            data, error, asTables, tip, showTip, hideTip, groups, inList, mediums, mediumMax, categories, categoryMax, dist, distMax,
             months, monthMax, years, yearMax, genres, genreMax, thisYear, finishedThisYear, consumed, diff,
             formatNumber, unitPlural, pct: (n, max) => (max ? (n / max) * 100 : 0),
         };
@@ -139,6 +141,21 @@ export const StatsView = {
             </section>
 
             <div class="chart-grid">
+                <section class="chart-card">
+                    <h3>By kind of media <span class="muted">(in list)</span></h3>
+                    <div v-if="!asTables" class="hbars">
+                        <div v-for="m in mediums" :key="m.label" class="hbar-row">
+                            <span class="hbar-label">{{ m.label }}</span>
+                            <span class="hbar-track"><span class="hbar" :style="{ width: pct(m.count, mediumMax) + '%' }" tabindex="0"
+                                :aria-label="m.label + ': ' + m.count" @mouseenter="showTip($event, m.label + ': ' + formatNumber(m.count))"
+                                @mouseleave="hideTip" @focus="showTip($event, m.label + ': ' + formatNumber(m.count))" @blur="hideTip"></span></span>
+                            <span class="hbar-value">{{ formatNumber(m.count) }}</span>
+                        </div>
+                    </div>
+                    <table v-else class="data-table"><thead><tr><th>Kind of media</th><th>Items</th></tr></thead>
+                        <tbody><tr v-for="m in mediums" :key="m.label"><td>{{ m.label }}</td><td>{{ formatNumber(m.count) }}</td></tr></tbody></table>
+                </section>
+
                 <section class="chart-card">
                     <h3>By category <span class="muted">(in list)</span></h3>
                     <div v-if="!asTables" class="hbars">

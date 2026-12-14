@@ -45,7 +45,7 @@ final class ExportCommand extends Command
         }
 
         $s = $this->services;
-        $export = new ExportService($s->media(), $s->genres(), $s->tags());
+        $export = new ExportService($s->media(), $s->genres(), $s->tags(), $s->details());
         $h = fopen($path, 'w');
         $n = $format === 'csv' ? $export->writeCsv($h, $filters) : $export->writeJson($h, $filters);
         fclose($h);

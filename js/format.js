@@ -33,6 +33,62 @@ export function categoryName(item) {
     return (item?.categories || '').trim() || 'Unknown';
 }
 
+export const MEDIUMS = [
+    { value: 'anime',       label: 'Anime' },
+    { value: 'animation',   label: 'Animation' },
+    { value: 'live_action', label: 'Live action' },
+    { value: 'comic',       label: 'Comics & manga' },
+    { value: 'book',        label: 'Books' },
+];
+export const mediumLabel = (medium) => MEDIUMS.find(m => m.value === medium)?.label ?? 'Other';
+
+/** Categories grouped by medium, in display order: [{ label, items }]. */
+export function groupCategories(categories) {
+    return [...MEDIUMS.map(m => m.value), null]
+        .map(medium => ({ label: mediumLabel(medium), items: categories.filter(c => (c.medium ?? null) === medium) }))
+        .filter(g => g.items.length);
+}
+
+/** 115 → "1 h 55 min" */
+export function formatRuntime(minutes) {
+    const h = Math.floor(minutes / 60);
+    return [h ? `${h} h` : '', minutes % 60 ? `${minutes % 60} min` : ''].filter(Boolean).join(' ');
+}
+
+const displayName = (type, code) => {
+    try { return new Intl.DisplayNames(undefined, { type }).of(code) ?? code; } catch { return code; }
+};
+
+/** Type-specific facts that are known, for the detail page: [{ label, value }]. */
+export function mediaFacts(d) {
+    const num = (n) => Number(n).toLocaleString();
+    return [
+        ['Runtime', d?.runtime_min && formatRuntime(Number(d.runtime_min))],
+        ['Pages', d?.page_count && num(d.page_count)],
+        ['Chapters', d?.chapter_count && num(d.chapter_count)],
+        ['Volumes', d?.volume_count && num(d.volume_count)],
+        ['Language', d?.original_language && displayName('language', d.original_language)],
+        ['Country', d?.country && displayName('region', d.country)],
+        ['ISBN', d?.isbn13],
+    ].filter(([, value]) => value).map(([label, value]) => ({ label, value }));
+}
+
+const EXTERNAL_SITES = {
+    mal_anime:  ['MyAnimeList', 'https://myanimelist.net/anime/'],
+    mal_manga:  ['MyAnimeList', 'https://myanimelist.net/manga/'],
+    tmdb_movie: ['TMDB', 'https://www.themoviedb.org/movie/'],
+    tmdb_tv:    ['TMDB', 'https://www.themoviedb.org/tv/'],
+    imdb:       ['IMDb', 'https://www.imdb.com/title/'],
+};
+
+/** Links to every site that knows this title: [{ label, url }]. */
+export function externalLinks(item) {
+    const ids = { ...(item?.external_ids || {}) };
+    if (item?.external_id) ids[item.external_source] = item.external_id;
+    return Object.entries(ids).filter(([s]) => EXTERNAL_SITES[s])
+        .map(([s, id]) => ({ label: EXTERNAL_SITES[s][0], url: EXTERNAL_SITES[s][1] + encodeURIComponent(id) }));
+}
+
 export function myScore(item) {
     const n = Number(item?.score);
     return Number.isFinite(n) && n > 0 ? Number(n.toFixed(1)) : null;

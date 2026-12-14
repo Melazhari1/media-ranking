@@ -11,6 +11,7 @@ use App\Metadata\JikanClient;
 use App\Metadata\MetadataApplier;
 use App\Metadata\MetadataService;
 use App\Metadata\TmdbClient;
+use App\Repository\DetailsRepository;
 use App\Repository\GenreRepository;
 use App\Repository\ListRepository;
 use App\Repository\LookupRepository;
@@ -80,6 +81,11 @@ final class Services
         return $this->once('genres', fn () => new GenreRepository($this->pdo()));
     }
 
+    public function details(): DetailsRepository
+    {
+        return $this->once('details', fn () => new DetailsRepository($this->pdo()));
+    }
+
     public function tags(): TagRepository
     {
         return $this->once('tags', fn () => new TagRepository($this->pdo()));
@@ -116,7 +122,7 @@ final class Services
 
     public function applier(): MetadataApplier
     {
-        return $this->once('applier', fn () => new MetadataApplier($this->pdo(), $this->lookups(), $this->genres(), $this->posters()));
+        return $this->once('applier', fn () => new MetadataApplier($this->pdo(), $this->lookups(), $this->genres(), $this->posters(), $this->details()));
     }
 
     /** Call after any write that affects aggregated views (stats, home rows, recommendations). */

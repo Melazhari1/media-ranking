@@ -4,6 +4,7 @@ namespace App\Import;
 
 use App\Domain\MediaStatus;
 use App\Metadata\TitleMatcher;
+use App\Repository\DetailsRepository;
 use App\Repository\GenreRepository;
 use App\Repository\LookupRepository;
 use App\Repository\TagRepository;
@@ -28,6 +29,7 @@ final class ImportService
         private LookupRepository $lookups,
         private TagRepository $tags,
         private GenreRepository $genres,
+        private DetailsRepository $details,
         private string $varDir,
     ) {
     }
@@ -163,7 +165,14 @@ final class ImportService
     private function buildIndex(): array
     {
         $byExternal = $byTitleYear = $byTitle = [];
+        $extraIds = [];
+        foreach ($this->details->allExternalIds() as $e) {
+            $extraIds[$e['media_id']][] = "{$e['source']}:{$e['external_id']}";
+        }
         foreach ($this->media->matchIndexRows() as $m) {
+            foreach ($extraIds[$m['id']] ?? [] as $key) {
+                $byExternal[$key] ??= $m;
+            }
             if ($m['external_id']) {
                 $byExternal["{$m['external_source']}:{$m['external_id']}"] = $m;
             }
@@ -292,6 +301,18 @@ final class ImportService
         }
         if ($r['synopsis'] && (!$existing || !$existing['synopsis'])) {
             $this->media->updateMetadataFields($id, ['synopsis' => $r['synopsis']]);
+        }
+        // Like the other facts: fill what is missing, never overwrite.
+        $this->details->save($id, array_intersect_key($r, array_flip(DetailsRepository::fields())), true);
+        if ($r['external_ids']) {
+            $known = $this->details->externalIds([$id])[$id] ?? [];
+            foreach (array_diff_key($r['external_ids'], $known) as $source => $externalId) {
+                try {
+                    $this->details->saveExternalIds($id, [$source => $externalId]);
+                } catch (InvalidArgumentException) {
+                    // unknown site or malformed id in the file: skip it, keep the record
+                }
+            }
         }
         if ($r['tags']) {
             $this->tags->addToMedia([$id], $r['tags']);

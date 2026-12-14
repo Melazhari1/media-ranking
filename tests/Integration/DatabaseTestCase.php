@@ -15,12 +15,12 @@ abstract class DatabaseTestCase extends TestCase
     {
         self::$pdo ??= Database::connect();
         self::$pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-        foreach (['media_genre', 'media_tag', 'user_list_media', 'rewatch_log', 'genres', 'tags', 'user_lists', 'settings', 'media', 'categories', 'ratings'] as $table) {
+        foreach (['media_details', 'media_external_ids', 'media_genre', 'media_tag', 'user_list_media', 'rewatch_log', 'genres', 'tags', 'user_lists', 'settings', 'media', 'categories', 'ratings'] as $table) {
             self::$pdo->exec("TRUNCATE TABLE $table");
         }
         self::$pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
 
-        self::$pdo->exec("INSERT INTO categories (id, name) VALUES (1, 'TV'), (2, 'Movie'), (3, 'Unknown')");
+        self::$pdo->exec("INSERT INTO categories (id, name, medium, format) VALUES (1, 'Anime Series', 'anime', 'series'), (2, 'Movie', 'live_action', 'movie'), (3, 'Unknown', NULL, NULL)");
         self::$pdo->exec("INSERT INTO ratings (id, name, label) VALUES (1, 'PG-13', 'Teens'), (2, 'Rx', 'Hentai')");
 
         $this->varDir = sys_get_temp_dir() . '/mmr-test-' . bin2hex(random_bytes(4));

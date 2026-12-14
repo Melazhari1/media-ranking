@@ -2,6 +2,7 @@
 
 namespace App\Metadata;
 
+use App\Domain\MediaType;
 use App\Http\HttpClient;
 
 /**
@@ -12,6 +13,8 @@ final class TmdbClient
 {
     private const BASE = 'https://api.themoviedb.org/3';
     private const IMG  = 'https://image.tmdb.org/t/p/';
+
+    private const ANIMATION = 16; // genre id
 
     private const MOVIE_CERT = ['G' => 'G', 'PG' => 'PG', 'PG-13' => 'PG-13', 'R' => 'R', 'NC-17' => 'R+'];
     private const TV_CERT    = ['TV-Y' => 'G', 'TV-Y7' => 'G', 'TV-G' => 'G', 'TV-PG' => 'PG', 'TV-14' => 'PG-13', 'TV-MA' => 'R'];
@@ -50,7 +53,7 @@ final class TmdbClient
     public function details(string $type, string $id): ?MetadataResult
     {
         $type = $type === 'tv' ? 'tv' : 'movie';
-        $append = $type === 'tv' ? 'content_ratings' : 'release_dates';
+        $append = $type === 'tv' ? 'content_ratings,external_ids' : 'release_dates';
         $d = $this->get("/$type/" . rawurlencode($id), ['append_to_response' => $append]);
         return isset($d['id']) ? $this->map($type, $d) : null;
     }
@@ -62,10 +65,16 @@ final class TmdbClient
         $date  = $type === 'tv' ? ($d['first_air_date'] ?? '') : ($d['release_date'] ?? '');
         $genres = array_column($d['genres'] ?? [], 'name');
 
-        $category = $type === 'tv' ? 'TV Series' : 'Movie';
-        if (in_array('Documentary', $genres, true) || in_array(99, $d['genre_ids'] ?? [], true)) {
-            $category = 'Documentary';
-        }
+        // Search results carry genre_ids, details carry full genres.
+        $genreIds = array_merge($d['genre_ids'] ?? [], array_column($d['genres'] ?? [], 'id'));
+        $category = MediaType::fromTmdb(
+            $type === 'tv',
+            in_array(self::ANIMATION, $genreIds, true),
+            $d['original_language'] ?? null,
+            ($d['type'] ?? '') === 'Miniseries'
+        );
+        $language = (string) ($d['original_language'] ?? '');
+        $imdb = $d['imdb_id'] ?? $d['external_ids']['imdb_id'] ?? null;
 
         return new MetadataResult(
             externalSource: $type === 'tv' ? 'tmdb_tv' : 'tmdb_movie',
@@ -85,6 +94,12 @@ final class TmdbClient
             scoreSource: 'tmdb',
             ageRating: $this->certification($type, $d),
             titles: array_values(array_unique(array_filter([$title, $orig]))),
+            details: array_filter([
+                'original_language' => $language === 'cn' ? 'zh' : (strlen($language) === 2 ? $language : null), // TMDB uses "cn" for Cantonese
+                'country'           => $d['origin_country'][0] ?? $d['production_countries'][0]['iso_3166_1'] ?? null,
+                'runtime_min'       => $d['runtime'] ?? $d['episode_run_time'][0] ?? null,
+            ]),
+            externalIds: $imdb ? ['imdb' => $imdb] : [],
         );
     }
 

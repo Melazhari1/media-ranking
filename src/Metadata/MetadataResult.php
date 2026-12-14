@@ -15,7 +15,7 @@ final class MetadataResult
         public ?string $altTitle = null,
         public ?int $year = null,
         public ?string $type = null,          // provider type: TV, Movie, OVA, Manga, movie, tv…
-        public ?string $category = null,      // MMR category name: TV, Movie, Manga, TV Series…
+        public ?string $category = null,      // MMR type name, see App\Domain\MediaType
         public ?string $synopsis = null,
         public ?string $posterUrl = null,
         public ?string $backdropUrl = null,
@@ -28,6 +28,10 @@ final class MetadataResult
         public ?string $ageRating = null,     // G, PG, PG-13, R, R+, Rx
         /** @var string[] */
         public array $titles = [],            // all known titles, used for matching
+        /** @var array<string, int|string> media_details fields: runtime_min, country, volume_count… */
+        public array $details = [],
+        /** @var array<string, string> ids on other sites: ['imdb' => 'tt0137523'] */
+        public array $externalIds = [],
     ) {
     }
 
@@ -50,6 +54,8 @@ final class MetadataResult
             'public_score'    => $this->publicScore,
             'score_source'    => $this->scoreSource,
             'age_rating'      => $this->ageRating,
+            'details'         => $this->details,
+            'external_ids'    => $this->externalIds,
         ];
     }
 
@@ -62,6 +68,7 @@ final class MetadataResult
             isset($a['total']) ? (int) $a['total'] : null, $a['unit'] ?? null,
             isset($a['public_score']) ? (float) $a['public_score'] : null, $a['score_source'] ?? null,
             $a['age_rating'] ?? null, $a['titles'] ?? [],
+            $a['details'] ?? [], $a['external_ids'] ?? [],
         );
     }
 }

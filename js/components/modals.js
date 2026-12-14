@@ -1,8 +1,8 @@
 // Import/Export, "Pick one for me", and Add-to-list modals.
-import { api, exportUrl, filterQuery } from '../api.js?v=2.1.1';
-import { Modal, Icon, StatusBadge } from './common.js?v=2.1.1';
-import { filters, hasActiveFilters, showToast, bumpMedia, lookups, loadLists } from '../store.js?v=2.1.1';
-import { posterUrl, isAdult, mediaPath, formatPublicScore, categoryName } from '../format.js?v=2.1.1';
+import { api, exportUrl, filterQuery } from '../api.js?v=2.1.2';
+import { Modal, Icon, StatusBadge } from './common.js?v=2.1.2';
+import { activeFilters, hasActiveFilters, showToast, bumpMedia, lookups, loadLists } from '../store.js?v=2.1.2';
+import { posterUrl, isAdult, mediaPath, formatPublicScore, categoryName } from '../format.js?v=2.1.2';
 
 const { ref, computed, onMounted } = Vue;
 
@@ -22,7 +22,7 @@ export const ImportExportModal = {
 
         const exportFormat = ref('json');
         const exportScope = ref(hasActiveFilters() ? 'filtered' : 'all');
-        const exportHref = computed(() => exportUrl(exportFormat.value, exportScope.value, filters));
+        const exportHref = computed(() => exportUrl(exportFormat.value, exportScope.value, activeFilters()));
 
         const pick = (e) => { file.value = e.target.files?.[0] || null; preview.value = null; error.value = ''; };
         const runPreview = async () => {
@@ -160,7 +160,7 @@ export const PickOneModal = {
             busy.value = true;
             revealed.value = false;
             try {
-                const res = await api('random', { query: { ...filterQuery(filters), limit: 1 } });
+                const res = await api('random', { query: { ...filterQuery(activeFilters()), limit: 1 } });
                 item.value = res.data[0] || null;
                 empty.value = !item.value;
             } catch (e) {

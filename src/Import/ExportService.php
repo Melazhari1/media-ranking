@@ -2,6 +2,7 @@
 
 namespace App\Import;
 
+use App\Repository\DetailsRepository;
 use App\Repository\GenreRepository;
 use App\Repository\TagRepository;
 use MediaManager;
@@ -16,9 +17,10 @@ final class ExportService
         'id', 'title', 'year', 'category', 'rating', 'status', 'my_score', 'public_score', 'score_source',
         'progress_current', 'progress_total', 'progress_unit', 'started_at', 'finished_at', 'rewatch_count',
         'external_source', 'external_id', 'genres', 'tags', 'notes', 'created_at',
+        'original_language', 'country', 'runtime_min', 'page_count', 'chapter_count', 'volume_count', 'isbn13', 'external_ids',
     ];
 
-    public function __construct(private MediaManager $media, private GenreRepository $genres, private TagRepository $tags)
+    public function __construct(private MediaManager $media, private GenreRepository $genres, private TagRepository $tags, private DetailsRepository $details)
     {
     }
 
@@ -41,7 +43,7 @@ final class ExportService
     /** @param resource $out */
     public function writeJson($out, array $filters): int
     {
-        fwrite($out, '{"app":"mmr","version":2,"exported_at":' . json_encode(date('c')) . ',"items":[');
+        fwrite($out, '{"app":"mmr","version":3,"exported_at":' . json_encode(date('c')) . ',"items":[');
         $n = 0;
         foreach ($this->rows($filters) as $row) {
             fwrite($out, ($n++ ? ',' : '') . "\n" . json_encode($row, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
@@ -59,6 +61,7 @@ final class ExportService
         foreach ($this->rows($filters) as $row) {
             $row['genres'] = implode('|', $row['genres']);
             $row['tags'] = implode('|', $row['tags']);
+            $row['external_ids'] = implode('|', array_map(fn ($s, $i) => "$s:$i", array_keys($row['external_ids']), $row['external_ids']));
             fputcsv($out, array_map(fn ($c) => self::csvSafe($row[$c] ?? ''), self::CSV_COLUMNS));
             $n++;
         }
@@ -77,6 +80,9 @@ final class ExportService
         $ids = array_map(fn ($r) => (int) $r['id'], $rows);
         $genres = $this->genres->namesFor($ids);
         $tags = $this->tags->forMedia($ids);
+        $details = $this->details->forMedia($ids);
+        $external = $this->details->externalIds($ids);
+        $noDetails = array_fill_keys(DetailsRepository::fields(), null);
         foreach ($rows as $r) {
             $id = (int) $r['id'];
             yield [
@@ -102,7 +108,8 @@ final class ExportService
                 'notes'            => $r['infos'] ?: null,
                 'synopsis'         => $r['synopsis'] ?? null,
                 'created_at'       => $r['created_at'],
-            ];
+                'external_ids'     => $external[$id] ?? [],
+            ] + ($details[$id] ?? $noDetails);
         }
     }
 }

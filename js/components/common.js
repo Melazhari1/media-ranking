@@ -1,7 +1,7 @@
 // Small shared components: status badge, pagination, confirm dialog, toast host, icons.
-import { paginationItems } from '../pagination.js?v=2.1.1';
-import { statusGroup, statusLabel } from '../status.js?v=2.1.1';
-import { toast, dismissToast, pauseToast, resumeToast, confirmState, settleConfirm } from '../store.js?v=2.1.1';
+import { paginationItems } from '../pagination.js?v=2.1.2';
+import { statusGroup, statusLabel } from '../status.js?v=2.1.2';
+import { toast, dismissToast, pauseToast, resumeToast, confirmState, settleConfirm } from '../store.js?v=2.1.2';
 
 const { computed, ref, watch, nextTick } = Vue;
 

@@ -78,7 +78,7 @@ if ($handle) {
         $existingId = $mediaManager->existsByTitle($title);
 
         // Map MAL type to category and MAL rating to rating
-        $categoryId = getCategoryId($pdo, $type);
+        $categoryId = getCategoryId($pdo, \App\Domain\MediaType::fromMalAnime($type) ?? 'Unknown');
         $ratingId = getRatingId($pdo, $rated);
 
         // Handle Image Download

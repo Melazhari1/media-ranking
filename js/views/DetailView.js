@@ -1,15 +1,15 @@
 // Detail page: /media/:id-slug — replaces the old Infos modal.
-import { api } from '../api.js?v=2.1.1';
-import { Icon, StatusBadge, Modal } from '../components/common.js?v=2.1.1';
-import { Carousel } from '../components/cards.js?v=2.1.1';
-import { TagInput } from '../components/forms.js?v=2.1.1';
-import { openForm, mediaVersion, showToast, ui, loadTags, bumpMedia } from '../store.js?v=2.1.1';
-import { statusOptionsFor, statusLabel, statusGroup } from '../status.js?v=2.1.1';
+import { api } from '../api.js?v=2.1.2';
+import { Icon, StatusBadge, Modal } from '../components/common.js?v=2.1.2';
+import { Carousel } from '../components/cards.js?v=2.1.2';
+import { TagInput } from '../components/forms.js?v=2.1.2';
+import { openForm, mediaVersion, showToast, ui, loadTags, bumpMedia } from '../store.js?v=2.1.2';
+import { statusOptionsFor, statusLabel, statusGroup } from '../status.js?v=2.1.2';
 import {
     posterUrl, isAdult, slugify, formatPublicScore, publicScoreTitle, categoryName, progressLabel, progressPct,
-    formatDate, unitPlural, todayIso,
-} from '../format.js?v=2.1.1';
-import { setStatus, saveScore, progressPlusOne, completeItem, deleteWithUndo } from '../actions.js?v=2.1.1';
+    formatDate, unitPlural, todayIso, mediaFacts, externalLinks,
+} from '../format.js?v=2.1.2';
+import { setStatus, saveScore, progressPlusOne, completeItem, deleteWithUndo } from '../actions.js?v=2.1.2';
 
 const { ref, computed, watch, onMounted, onBeforeUnmount } = Vue;
 
@@ -150,7 +150,7 @@ export const DetailView = {
             statusOptions, pct, adultHidden, banner, isDone, ui,
             changeStatus, commitScore, saveNotes, saveTags, minus, remove, removeFromList, onRewatchSaved,
             openForm, progressPlusOne, completeItem, posterUrl, formatPublicScore, publicScoreTitle, categoryName,
-            progressLabel, formatDate, unitPlural, statusLabel,
+            progressLabel, formatDate, unitPlural, statusLabel, mediaFacts, externalLinks,
         };
     },
     template: `
@@ -178,8 +178,7 @@ export const DetailView = {
                         <span>{{ item.release_year || item.year }}</span>
                         <span v-if="item.ratings" class="rating-badge static">{{ item.ratings }}</span>
                         <span class="public-score" :class="{ 'no-score': formatPublicScore(item) === '—' }" :title="publicScoreTitle(item)">{{ formatPublicScore(item) }}</span>
-                        <a v-if="item.external_id && item.external_source.startsWith('mal')" :href="'https://myanimelist.net/' + (item.external_source === 'mal_manga' ? 'manga' : 'anime') + '/' + item.external_id" target="_blank" rel="noopener noreferrer">MyAnimeList ↗</a>
-                        <a v-if="item.external_id && item.external_source.startsWith('tmdb')" :href="'https://www.themoviedb.org/' + (item.external_source === 'tmdb_tv' ? 'tv' : 'movie') + '/' + item.external_id" target="_blank" rel="noopener noreferrer">TMDB ↗</a>
+                        <a v-for="l in externalLinks(item)" :key="l.url" :href="l.url" target="_blank" rel="noopener noreferrer">{{ l.label }} ↗</a>
                     </div>
                     <div v-if="item.genres.length" class="chip-row" aria-label="Genres">
                         <span v-for="g in item.genres" :key="g" class="chip">{{ g }}</span>
@@ -218,6 +217,10 @@ export const DetailView = {
                         <div><dt>Finished</dt><dd>{{ formatDate(item.finished_at) || '—' }}</dd></div>
                         <div><dt>Rewatches</dt><dd>{{ item.rewatch_count }}</dd></div>
                         <div><dt>Added</dt><dd>{{ formatDate((item.created_at || '').slice(0, 10)) }}</dd></div>
+                    </dl>
+
+                    <dl v-if="mediaFacts(item.details).length" class="detail-dates detail-facts" aria-label="About this title">
+                        <div v-for="f in mediaFacts(item.details)" :key="f.label"><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div>
                     </dl>
 
                     <div class="detail-actions">

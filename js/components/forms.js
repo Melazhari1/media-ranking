@@ -1,9 +1,9 @@
 // Add/Edit form with metadata auto-fill, and the tag input.
-import { api } from '../api.js?v=2.1.1';
-import { Modal, Icon } from './common.js?v=2.1.1';
-import { lookups, categoryName, modals, showToast, bumpMedia, loadTags } from '../store.js?v=2.1.1';
-import { statusOptionsFor, statusForCategory } from '../status.js?v=2.1.1';
-import { SCORE_SOURCES, posterUrl } from '../format.js?v=2.1.1';
+import { api } from '../api.js?v=2.1.2';
+import { Modal, Icon } from './common.js?v=2.1.2';
+import { lookups, categoryGroups, categoryName, modals, showToast, bumpMedia, loadTags } from '../store.js?v=2.1.2';
+import { statusOptionsFor, statusForCategory, isReadingCategory } from '../status.js?v=2.1.2';
+import { SCORE_SOURCES, posterUrl } from '../format.js?v=2.1.2';
 
 const { ref, reactive, computed, watch, onMounted } = Vue;
 
@@ -12,6 +12,17 @@ const UNITS = [
     { value: 'chapter', label: 'Chapters' },
     { value: 'volume', label: 'Volumes' },
     { value: 'page', label: 'Pages' },
+];
+
+// Facts stored per type: family says which types show the field (none = all).
+const DETAIL_FIELDS = [
+    { key: 'runtime_min', label: 'Runtime (minutes)', type: 'number', family: 'screen' },
+    { key: 'page_count', label: 'Pages', type: 'number', family: 'print' },
+    { key: 'chapter_count', label: 'Chapters', type: 'number', family: 'print' },
+    { key: 'volume_count', label: 'Volumes', type: 'number', family: 'print' },
+    { key: 'isbn13', label: 'ISBN', type: 'text', family: 'print', max: 17 },
+    { key: 'original_language', label: 'Language', type: 'text', max: 2, hint: 'ja' },
+    { key: 'country', label: 'Country', type: 'text', max: 2, hint: 'JP' },
 ];
 
 /** Chips + autocomplete over existing tags; Enter or comma adds a new one. */
@@ -74,7 +85,8 @@ const blankForm = () => ({
     id: null, title: '', image: '', year: String(new Date().getFullYear()), score: 0,
     public_score: null, score_source: 'manual', status: null, infos: '', category_id: null, rating_id: null,
     progress_current: null, progress_total: null, progress_unit: '', started_at: '', finished_at: '', rewatch_count: 0,
-    external_source: '', external_id: '', synopsis: '', backdrop_url: '', genres: [], tags: [], image_url: '',
+    external_source: '', external_id: '', synopsis: '', backdrop_url: '', genres: [], tags: [], image_url: '', external_ids: {},
+    ...Object.fromEntries(DETAIL_FIELDS.map(f => [f.key, ''])),
 });
 
 export const MediaFormModal = {
@@ -102,6 +114,11 @@ export const MediaFormModal = {
 
         const category = computed(() => categoryName(form.category_id));
         const statusOptions = computed(() => statusOptionsFor(category.value));
+        const detailFields = computed(() => {
+            const family = isReadingCategory(category.value) ? 'print' : 'screen';
+            return DETAIL_FIELDS.filter(f => !f.family || f.family === family);
+        });
+        const setDetails = (d) => DETAIL_FIELDS.forEach(f => { form[f.key] = d?.[f.key] ?? ''; });
 
         // Keep the status wording in sync with the category (Watching ↔ Reading)
         watch(category, (c) => { if (form.status) form.status = statusForCategory(form.status, c); });
@@ -148,6 +165,8 @@ export const MediaFormModal = {
                 form.genres = d.genres || [];
                 form.external_source = d.external_source;
                 form.external_id = d.external_id;
+                form.external_ids = { ...form.external_ids, ...d.external_ids };
+                setDetails(d.details);
                 if (d.poster_url && !file.value) { form.image_url = d.poster_url; preview.value = d.poster_url; }
                 if (!d.category_id && d.category) warnings.value = [`Category "${d.category}" will be created.`];
             } catch (e) {
@@ -165,6 +184,7 @@ export const MediaFormModal = {
             else if (e.key === 'Escape') { e.stopPropagation(); suggestOpen.value = false; }
         };
         const clearExternal = () => {
+            Object.keys(form.external_ids).forEach(s => { form.external_ids[s] = ''; }); // '' removes it on the server
             Object.assign(form, { external_source: '', external_id: '', synopsis: '', backdrop_url: '', genres: [], image_url: '' });
             preview.value = form.image ? posterUrl(form) : null;
         };
@@ -186,6 +206,8 @@ export const MediaFormModal = {
                     external_source: d.external_source || '', external_id: d.external_id || '', synopsis: d.synopsis || '',
                     backdrop_url: d.backdrop_url || '', genres: d.genres || [], tags: (d.tags || []).map(t => t.name),
                 });
+                form.external_ids = { ...d.external_ids };
+                setDetails(d.details);
                 preview.value = d.image ? posterUrl(d) : null;
             } catch (e) {
                 error.value = e.message;
@@ -236,6 +258,8 @@ export const MediaFormModal = {
                 put('backdrop_url', form.backdrop_url);
                 put('genres', JSON.stringify(form.genres));
                 put('tags', JSON.stringify(form.tags));
+                DETAIL_FIELDS.forEach(f => put(f.key, form[f.key]));
+                put('external_ids', JSON.stringify(form.external_ids));
                 if (file.value) fd.append('image_file', file.value);
                 else if (form.image_url) put('image_url', form.image_url);
                 else put('image', form.image || '');
@@ -254,7 +278,7 @@ export const MediaFormModal = {
         };
 
         return {
-            form, preview, saving, loading, error, lookups, statusOptions, category, UNITS, SCORE_SOURCES,
+            form, preview, saving, loading, error, lookups, categoryGroups, detailFields, statusOptions, category, UNITS, SCORE_SOURCES,
             suggestions, warnings, suggestOpen, activeIdx, searching, lookupKind,
             choose, onTitleKey, clearExternal, onFile, save, modals,
             closeSuggest: () => setTimeout(() => { suggestOpen.value = false; }, 150),
@@ -375,12 +399,27 @@ export const MediaFormModal = {
 
             <div class="form-group">
                 <span class="label" id="mf-cat-label">Category</span>
-                <div class="checkbox-grid" role="radiogroup" aria-labelledby="mf-cat-label">
-                    <label v-for="cat in lookups.categories" :key="cat.id" class="checkbox-item">
-                        <input type="radio" :value="Number(cat.id)" v-model="form.category_id" name="media_category"> {{ cat.name }}
-                    </label>
+                <div role="radiogroup" aria-labelledby="mf-cat-label">
+                    <div v-for="g in categoryGroups" :key="g.label" class="category-row">
+                        <span class="category-row-label">{{ g.label }}</span>
+                        <div class="checkbox-grid">
+                            <label v-for="cat in g.items" :key="cat.id" class="checkbox-item">
+                                <input type="radio" :value="Number(cat.id)" v-model="form.category_id" name="media_category"> {{ cat.name }}
+                            </label>
+                        </div>
+                    </div>
                 </div>
             </div>
+
+            <fieldset class="form-fieldset">
+                <legend>About this title</legend>
+                <div class="detail-fields">
+                    <div v-for="f in detailFields" :key="f.key" class="form-group">
+                        <label :for="'mf-' + f.key">{{ f.label }}</label>
+                        <input :id="'mf-' + f.key" :type="f.type" min="0" :maxlength="f.max" :placeholder="f.hint || ''" v-model="form[f.key]">
+                    </div>
+                </div>
+            </fieldset>
 
             <div class="form-group">
                 <span class="label" id="mf-rat-label">Rating (age / content)</span>

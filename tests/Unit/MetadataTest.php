@@ -39,7 +39,7 @@ final class MetadataTest extends TestCase
         $r = (new JikanClient(new FakeHttpClient(), new RateLimiter($this->dir, 'j', [1 => 99])))->map('anime', FakeHttpClient::jikanAnime(5114, 'Fullmetal Alchemist: Brotherhood', ['rating' => 'R - 17+ (violence & profanity)', 'episodes' => 64]));
         self::assertSame('mal_anime', $r->externalSource);
         self::assertSame('5114', $r->externalId);
-        self::assertSame('TV', $r->category);
+        self::assertSame('Anime Series', $r->category);
         self::assertSame(64, $r->total);
         self::assertSame('episode', $r->unit);
         self::assertSame('R', $r->ageRating);
@@ -90,7 +90,8 @@ final class MetadataTest extends TestCase
 
         $tv = $tmdb->map('tv', ['id' => 1, 'name' => 'Planet Earth', 'first_air_date' => '2006-03-05', 'number_of_episodes' => 11,
             'genres' => [['name' => 'Documentary']], 'content_ratings' => ['results' => [['iso_3166_1' => 'US', 'rating' => 'TV-PG']]]]);
-        self::assertSame('Documentary', $tv->category);
+        self::assertSame('TV Series', $tv->category, 'documentary is a genre, not a type');
+        self::assertSame(['Documentary'], $tv->genres);
         self::assertSame(11, $tv->total);
         self::assertSame('PG', $tv->ageRating);
     }
@@ -142,17 +143,18 @@ final class MetadataTest extends TestCase
         self::assertSame('anime', MetadataService::kindForCategory('OVA'));
         self::assertSame('manga', MetadataService::kindForCategory('Light Novel'));
         self::assertSame('screen', MetadataService::kindForCategory('TV Series'));
-        self::assertSame('all', MetadataService::kindForCategory('Movie'));
+        self::assertSame('screen', MetadataService::kindForCategory('Movie'));
+        self::assertSame('anime', MetadataService::kindForCategory('Anime Movie'));
         self::assertSame('all', MetadataService::kindForCategory(null));
     }
 
     public function testTitleMatcherConfidence(): void
     {
-        $cand = new MetadataResult('mal_anime', '1', 'Sousou no Frieren', 'Frieren: Beyond Journey\'s End', 2023, 'TV', 'TV', titles: ['Sousou no Frieren']);
-        self::assertGreaterThanOrEqual(0.95, TitleMatcher::confidence(['title' => 'Sousou no Frieren', 'year' => 2023, 'category' => 'TV'], $cand));
-        self::assertGreaterThanOrEqual(0.9, TitleMatcher::confidence(['title' => 'Frieren: Beyond Journey’s End', 'year' => 2023, 'category' => 'TV'], $cand));
-        self::assertLessThan(0.9, TitleMatcher::confidence(['title' => 'Sousou no Frieren 2nd Season', 'year' => 2026, 'category' => 'TV'], $cand));
-        self::assertLessThan(0.5, TitleMatcher::confidence(['title' => 'Naruto', 'year' => 2002, 'category' => 'TV'], $cand));
+        $cand = new MetadataResult('mal_anime', '1', 'Sousou no Frieren', 'Frieren: Beyond Journey\'s End', 2023, 'TV', 'Anime Series', titles: ['Sousou no Frieren']);
+        self::assertGreaterThanOrEqual(0.95, TitleMatcher::confidence(['title' => 'Sousou no Frieren', 'year' => 2023, 'category' => 'Anime Series'], $cand));
+        self::assertGreaterThanOrEqual(0.9, TitleMatcher::confidence(['title' => 'Frieren: Beyond Journey’s End', 'year' => 2023, 'category' => 'Anime Series'], $cand));
+        self::assertLessThan(0.9, TitleMatcher::confidence(['title' => 'Sousou no Frieren 2nd Season', 'year' => 2026, 'category' => 'Anime Series'], $cand));
+        self::assertLessThan(0.5, TitleMatcher::confidence(['title' => 'Naruto', 'year' => 2002, 'category' => 'Anime Series'], $cand));
     }
 
     public function testRateLimiterWaitsWhenWindowIsFull(): void

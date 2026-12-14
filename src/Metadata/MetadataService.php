@@ -3,6 +3,7 @@
 namespace App\Metadata;
 
 use App\Cache\FileCache;
+use App\Domain\MediaType;
 use App\Http\HttpException;
 use InvalidArgumentException;
 
@@ -14,11 +15,6 @@ use InvalidArgumentException;
 final class MetadataService
 {
     public const TTL = 86400;
-
-    /** Categories whose items normally come from MyAnimeList. */
-    public const ANIME_CATEGORIES   = ['tv', 'ova', 'ona', 'special', 'music', 'tv special', 'cm', 'pv'];
-    public const READING_CATEGORIES = ['manga', 'light novel', 'novel', 'book', 'manhwa', 'manhua'];
-    public const SCREEN_CATEGORIES  = ['tv series', 'documentary', 'web series'];
 
     public function __construct(
         private JikanClient $jikan,
@@ -35,13 +31,11 @@ final class MetadataService
     /** Pick a search kind from an MMR category name (null = unknown). */
     public static function kindForCategory(?string $category): string
     {
-        $c = strtolower(trim((string) $category));
-        return match (true) {
-            in_array($c, self::ANIME_CATEGORIES, true)   => 'anime',
-            in_array($c, self::READING_CATEGORIES, true) => 'manga',
-            in_array($c, self::SCREEN_CATEGORIES, true)  => 'screen',
-            $c === 'movie'                               => 'all', // anime film or live action
-            default                                      => 'all',
+        return match (MediaType::medium($category)) {
+            'anime'                    => 'anime',
+            'comic', 'book'            => 'manga',
+            'animation', 'live_action' => 'screen',
+            default                    => 'all',
         };
     }
 
@@ -72,7 +66,7 @@ final class MetadataService
                 $warnings[] = 'TMDB is not configured (set TMDB_API_KEY in .env) — movies/series search unavailable.';
                 continue;
             }
-            $key = "search:$provider:$sub:" . mb_strtolower($query) . ":$limit";
+            $key = "search2:$provider:$sub:" . mb_strtolower($query) . ":$limit";
             try {
                 $rows = $this->cache->remember($key, self::TTL, function () use ($provider, $sub, $query, $limit) {
                     $found = $provider === 'jikan'
@@ -107,7 +101,7 @@ final class MetadataService
             'tmdb_tv'    => ['tmdb', 'tv'],
             default      => throw new InvalidArgumentException("Unknown source '$externalSource'"),
         };
-        $row = $this->cache->remember("details:$externalSource:$externalId", self::TTL, function () use ($provider, $sub, $externalId) {
+        $row = $this->cache->remember("details2:$externalSource:$externalId", self::TTL, function () use ($provider, $sub, $externalId) {
             $r = $provider === 'jikan' ? $this->jikan->details($sub, $externalId) : $this->tmdb->details($sub, $externalId);
             return $r ? $r->toArray() + ['titles' => $r->titles] : null;
         });

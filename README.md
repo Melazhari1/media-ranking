@@ -61,9 +61,19 @@ Every schema change is a reversible migration in `migrations/`.
 | `Version20261121000005` | `user_lists`, `user_list_media` (ordered) | Drops lists |
 | `Version20261121000006` | Indexes on `status`, `category_id`, `rating_id`, `created_at` | Indexes only |
 | `Version20261121000007` | `settings` (public profile options) | Drops settings (profile turns off) |
+| `Version20261214000001` | Media types: `categories.medium`, `format`, `is_extra`; `TV` → `Anime Series`, `Movie` → `Anime Movie`, new `Movie` for live action | Old names return; titles in new types move to the closest old one (Manhwa → Manga…) |
+| `Version20261214000002` | `media_details` (runtime, pages, ISBN…), `media_external_ids` | Drops those facts and extra ids |
 
 Join tables cascade on a **hard** delete of a media row (`app:purge-deleted`); a soft delete keeps
 them, so Undo restores tags/lists/genres too.
+
+### Media types
+
+A category is a **medium** (`anime`, `animation`, `live_action`, `comic`, `book`) plus a **format** (`series`,
+`movie`, `ova`…). `App\Domain\MediaType` is the catalogue; the Watch/Read wording, the progress unit and the
+metadata provider all come from it. `Movie` means live action, `Anime Movie` and `Animated Movie` are separate.
+Documentary is a genre. Types with `is_extra` (Music, CM, PV) are hidden on the home page by default, unless the
+title is in the list or the type is chosen in the filter.
 
 ### Statuses
 
@@ -140,11 +150,21 @@ php bin/console app:reset-imported-ratings
 php bin/console app:reset-imported-ratings --revert=var/reports/rating-reset-backup-YYYYMMDD-HHMMSS.csv
 ```
 
+### `app:set-categories` (reversible)
+
+Sets the type of many titles from a CSV (`id,title,category`). Rows whose title does not match the id are
+skipped. Old values go to `categories-before-*.csv`; run the command with that file to undo.
+
+```bash
+php bin/console app:set-categories types.csv --dry-run
+php bin/console app:set-categories types.csv
+```
+
 ### `app:backfill-metadata`
 
 Re-matches items without an external id whose public score is missing, or whose poster is missing, tiny
 (< 4 KB), low-resolution (< 150 px wide) or from a watermarked stock site (`alamy`). Anime/manga categories
-search Jikan, TV Series/Documentary/Web Series search TMDB, Movie/unknown search both.
+search Jikan, animation and live action search TMDB, unknown types search both.
 
 - Confidence ≥ `--min-confidence` (default 0.9) → applied, **filling empty fields only** (poster only when
   it has a quality problem). Status, my rating, notes and progress are never touched.
@@ -189,7 +209,7 @@ Updates never blank out existing values and never overwrite existing notes.
 | any write with an unknown `status` | 400 |
 | `GET ?action=lookup&q=…&type=anime\|manga\|movie\|tv\|screen\|all\|auto[&category=…]` | Auto-fill suggestions (Jikan/TMDB), cached 24 h server-side; `warnings` explains a missing TMDB key or a provider outage |
 | `GET ?action=lookup_details&source=mal_anime\|mal_manga\|tmdb_movie\|tmdb_tv&id=N` | Full metadata + matching `category_id` / `rating_id`; 502 when the provider is down |
-| `POST api.php[?id=N]` extras | `image_url` (poster from MAL/TMDB CDNs only), `external_source`, `external_id`, `synopsis`, `backdrop_url`, `genres` (array/JSON), `tags`, tracking fields |
+| `POST api.php[?id=N]` extras | `image_url` (poster from MAL/TMDB CDNs only), `external_source`, `external_id`, `synopsis`, `backdrop_url`, `genres` (array/JSON), `tags`, tracking fields, `runtime_min`, `page_count`, `chapter_count`, `volume_count`, `isbn13`, `original_language`, `country`, `external_ids` (JSON `{source: id}`, '' removes one) |
 | `POST ?action=progress&id=N` `{by}` | +N progress; starts tracking (status → Watching/Reading, `started_at`). Returns `reached_total` |
 | `POST ?action=complete&id=N` `[{finished_at}]` | Watched/Read, progress = total, `finished_at`; completing a Rewatching item logs the rewatch |
 | `GET ?action=stats` | One aggregated dashboard payload, cached 10 min, invalidated by writes |
@@ -201,7 +221,7 @@ Updates never blank out existing values and never overwrite existing notes.
 | `POST ?action=import_preview` (multipart `file`) → `POST ?action=import_commit` `{token, create, update}` | Two-step import |
 
 List filters (list, random, export): `keyword`, `category_ids`, `rating_ids`, `statuses`, `tag_ids`,
-`genre_ids`, `list_id`, `finished_year`, `in_progress=1`, `exclude_adult=1`. New sort keys: `progress DESC|ASC`,
+`genre_ids`, `list_id`, `finished_year`, `in_progress=1`, `exclude_adult=1`, `hide_extras=1`. New sort keys: `progress DESC|ASC`,
 `m.status ASC|DESC`, `category ASC|DESC`, `finished DESC`.
 
 Security changes: uploads are validated by content (JPEG/PNG/WebP/GIF only; previously any file type
@@ -245,7 +265,7 @@ Routes: `/` (filters are kept in the URL: `?q=&cat=&status=&tag=&list=&finished=
 (they must all match, otherwise a module loads twice with separate state):
 
 ```bash
-grep -rl "v=2.1.1" app.js js login.php | xargs sed -i "s/v=2\.1\.1/v=2.1.2/g"
+grep -rl "2\.1\.2" app.js js index.php login.php | xargs sed -i "s/2\.1\.2/2.1.3/g"
 ```
 
 UI preferences in `localStorage`: `theme`, `mmr.viewMode` (grid/list), `mmr.pageSize`, `mmr.collapsedRows`.

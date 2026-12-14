@@ -1,7 +1,7 @@
 // /lists — create, rename, describe, publish, reorder and delete custom lists.
-import { api } from '../api.js?v=2.1.1';
-import { Icon } from '../components/common.js?v=2.1.1';
-import { lookups, loadLists, showToast, confirmDialog, bumpMedia } from '../store.js?v=2.1.1';
+import { api } from '../api.js?v=2.1.2';
+import { Icon } from '../components/common.js?v=2.1.2';
+import { lookups, loadLists, showToast, confirmDialog, bumpMedia } from '../store.js?v=2.1.2';
 
 const { ref, reactive, onMounted } = Vue;
 

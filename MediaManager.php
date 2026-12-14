@@ -155,7 +155,8 @@ class MediaManager
      * Filtered, sorted page of media.
      *
      * Filter keys: keyword, category_ids[], rating_ids[], statuses[] ('null' = not in list), tag_ids[],
-     * genre_ids[], list_id, finished_year, in_progress (bool), exclude_adult (bool), ids[], exclude_ids[].
+     * genre_ids[], list_id, finished_year, in_progress (bool), exclude_adult (bool),
+     * hide_extras (bool: no music videos/CMs/PVs unless they are in the list), ids[], exclude_ids[].
      */
     public function search(array $filters, int $limit = 20, int $offset = 0, string $orderBy = 'm.created_at DESC'): array
     {
@@ -219,7 +220,10 @@ class MediaManager
 
     public function getCategories()
     {
-        return $this->pdo->query("SELECT * FROM categories ORDER BY name ASC")->fetchAll();
+        return $this->pdo->query(
+            "SELECT * FROM categories
+             ORDER BY (medium IS NULL), FIELD(medium, 'anime', 'animation', 'live_action', 'comic', 'book'), is_extra, name"
+        )->fetchAll();
     }
 
     public function getRatings()
@@ -730,6 +734,10 @@ class MediaManager
         if (!empty($f['exclude_adult'])) {
             $where .= ' AND (r.name IS NULL OR r.name NOT IN (' . $placeholders(self::ADULT_RATINGS) . '))';
             array_push($params, ...self::ADULT_RATINGS);
+        }
+
+        if (!empty($f['hide_extras']) && !$categoryIds) { // choosing Music, CM or PV shows them
+            $where .= " AND (COALESCE(c.is_extra, 0) = 0 OR (m.status IS NOT NULL AND m.status <> ''))";
         }
 
         if (array_key_exists('ids', $f)) {

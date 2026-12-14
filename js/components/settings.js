@@ -1,7 +1,7 @@
 // Settings: opt-in public profile.
-import { api } from '../api.js?v=2.1.1';
-import { Modal } from './common.js?v=2.1.1';
-import { showToast } from '../store.js?v=2.1.1';
+import { api } from '../api.js?v=2.1.2';
+import { Modal } from './common.js?v=2.1.2';
+import { showToast } from '../store.js?v=2.1.2';
 
 const { ref, reactive, computed, onMounted } = Vue;
 

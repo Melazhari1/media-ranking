@@ -3,6 +3,8 @@
 namespace App\Import;
 
 use App\Domain\MediaStatus;
+use App\Domain\MediaType;
+use App\Repository\DetailsRepository;
 use InvalidArgumentException;
 
 /**
@@ -66,7 +68,7 @@ final class Parsers
             $type = (string) $a->series_type;
             $out[] = ImportRecord::make([
                 'title'            => (string) $a->series_title,
-                'category'         => $type !== '' && $type !== 'Unknown' ? $type : null,
+                'category'         => $type !== 'Unknown' ? MediaType::fromMalAnime($type) : null,
                 'status'           => self::malStatus((string) $a->my_status, (string) $a->my_rewatching === '1', false),
                 'score'            => (string) $a->my_score,
                 'progress_current' => (string) $a->my_watched_episodes,
@@ -164,13 +166,14 @@ final class Parsers
             throw new InvalidArgumentException('Invalid JSON');
         }
         $items = $data['items'] ?? $data;
+        $version = (int) ($data['version'] ?? 0);
         if (!array_is_list($items)) {
             throw new InvalidArgumentException('Expected an "items" array');
         }
         $out = [];
         foreach ($items as $i => $item) {
             if (is_array($item) && !empty($item['title'])) {
-                $out[] = ImportRecord::make(self::fromMmrRow($item), $i + 1);
+                $out[] = ImportRecord::make(self::fromMmrRow($version < 3 ? self::upgradeRow($item) : $item), $i + 1);
             }
         }
         return $out;
@@ -183,10 +186,28 @@ final class Parsers
             if (!empty($row['title'])) {
                 $row['tags'] = self::splitTags($row['tags'] ?? '', '|');
                 $row['genres'] = self::splitTags($row['genres'] ?? '', '|');
+                if (!isset($row['external_ids'])) { // column added in version 3
+                    $row = self::upgradeRow($row);
+                }
+                $ids = [];
+                foreach (self::splitTags($row['external_ids'] ?? '', '|') as $pair) {
+                    [$source, $id] = explode(':', $pair, 2) + [1 => ''];
+                    $ids[$source] = $id;
+                }
+                $row['external_ids'] = $ids;
                 $out[] = ImportRecord::make(self::fromMmrRow($row), $i + 2);
             }
         }
         return $out;
+    }
+
+    /** Before version 3 "Movie" meant anime films, unless the title was linked to TMDB. */
+    private static function upgradeRow(array $row): array
+    {
+        if (($row['category'] ?? null) === 'Movie' && !str_starts_with((string) ($row['external_source'] ?? ''), 'tmdb')) {
+            $row['category'] = 'Anime Movie';
+        }
+        return $row;
     }
 
     private static function fromMmrRow(array $r): array
@@ -205,8 +226,8 @@ final class Parsers
             'rewatch_count' => $r['rewatch_count'] ?? null, 'external_source' => $r['external_source'] ?? null,
             'external_id' => $r['external_id'] ?? null, 'notes' => $r['notes'] ?? $r['infos'] ?? null,
             'tags' => $tags, 'genres' => $r['genres'] ?? [], 'rating' => $r['rating'] ?? $r['ratings'] ?? null,
-            'synopsis' => $r['synopsis'] ?? null,
-        ];
+            'synopsis' => $r['synopsis'] ?? null, 'external_ids' => $r['external_ids'] ?? [],
+        ] + array_intersect_key($r, array_flip(DetailsRepository::fields()));
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────

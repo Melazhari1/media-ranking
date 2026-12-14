@@ -62,6 +62,7 @@ export function filterQuery(f) {
         tag_ids: f.tagIds,
         list_id: f.listId || '',
         finished_year: f.finishedYear || '',
+        hide_extras: f.hideExtras,
     };
 }
 

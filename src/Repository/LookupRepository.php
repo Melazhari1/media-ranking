@@ -2,6 +2,7 @@
 
 namespace App\Repository;
 
+use App\Domain\MediaType;
 use PDO;
 
 /** Categories and age ratings by name (get-or-create, like the legacy importer). */
@@ -15,7 +16,7 @@ final class LookupRepository
 
     public function categoryId(?string $name, bool $create = true): ?int
     {
-        return $this->resolve('categories', $name, $create);
+        return $this->resolve('categories', MediaType::canonical($name), $create);
     }
 
     public function ratingId(?string $name, bool $create = false): ?int
@@ -50,7 +51,8 @@ final class LookupRepository
             if ($table === 'ratings') {
                 $this->pdo->prepare('INSERT INTO ratings (name, label) VALUES (?, ?)')->execute([$name, $name]);
             } else {
-                $this->pdo->prepare('INSERT INTO categories (name) VALUES (?)')->execute([$name]);
+                $this->pdo->prepare('INSERT INTO categories (name, medium, format, is_extra) VALUES (?, ?, ?, ?)')
+                    ->execute([$name, MediaType::medium($name), MediaType::format($name), (int) MediaType::isExtra($name)]);
             }
             $id = $this->pdo->lastInsertId();
         }

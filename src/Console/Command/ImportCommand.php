@@ -71,6 +71,6 @@ final class ImportCommand extends Command
     private function service(): ImportService
     {
         $s = $this->services;
-        return new ImportService($s->pdo(), $s->media(), $s->lookups(), $s->tags(), $s->genres(), $s->varDir());
+        return new ImportService($s->pdo(), $s->media(), $s->lookups(), $s->tags(), $s->genres(), $s->details(), $s->varDir());
     }
 }

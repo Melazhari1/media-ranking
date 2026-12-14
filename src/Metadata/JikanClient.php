@@ -2,6 +2,8 @@
 
 namespace App\Metadata;
 
+use App\Domain\MediaType;
+use App\Domain\ProgressUnit;
 use App\Http\HttpClient;
 use App\Http\RateLimiter;
 
@@ -9,11 +11,6 @@ use App\Http\RateLimiter;
 final class JikanClient
 {
     private const BASE = 'https://api.jikan.moe/v4';
-
-    private const MANGA_CATEGORY = [
-        'manga' => 'Manga', 'one-shot' => 'Manga', 'doujinshi' => 'Manga', 'manhwa' => 'Manga',
-        'manhua' => 'Manga', 'oel' => 'Manga', 'light novel' => 'Light Novel', 'novel' => 'Novel',
-    ];
 
     public function __construct(private HttpClient $http, private RateLimiter $limiter)
     {
@@ -55,14 +52,16 @@ final class JikanClient
         $type = $d['type'] ?? null;
 
         if ($kind === 'manga') {
-            $category = self::MANGA_CATEGORY[strtolower((string) $type)] ?? 'Manga';
-            $isNovel  = in_array($category, ['Light Novel', 'Novel'], true);
+            $category = MediaType::fromMalManga($type);
+            $isNovel  = MediaType::medium($category) === 'book';
             $total    = $isNovel ? ($d['volumes'] ?? $d['chapters'] ?? null) : ($d['chapters'] ?? null);
-            $unit     = $isNovel ? 'volume' : 'chapter';
+            $unit     = $isNovel ? ProgressUnit::Volume->value : ProgressUnit::Chapter->value;
+            $details  = ['chapter_count' => $d['chapters'] ?? null, 'volume_count' => $d['volumes'] ?? null];
         } else {
-            $category = $type ?: null; // TV, Movie, OVA, ONA, Special, Music, TV Special, CM, PV
+            $category = MediaType::fromMalAnime($type);
             $total    = $d['episodes'] ?? null;
-            $unit     = 'episode';
+            $unit     = ProgressUnit::Episode->value;
+            $details  = ['runtime_min' => self::minutes($d['duration'] ?? null)];
         }
 
         $images = $d['images']['jpg'] ?? [];
@@ -84,7 +83,16 @@ final class JikanClient
             scoreSource: 'mal',
             ageRating: self::mapRating($d['rating'] ?? null),
             titles: $titles,
+            details: array_filter($details),
         );
+    }
+
+    /** "24 min per ep" → 24, "1 hr 55 min" → 115. */
+    public static function minutes(?string $duration): ?int
+    {
+        $hours = preg_match('/(\d+)\s*hr/', (string) $duration, $h) ? (int) $h[1] : 0;
+        $min   = preg_match('/(\d+)\s*min/', (string) $duration, $m) ? (int) $m[1] : 0;
+        return $hours * 60 + $min ?: null;
     }
 
     /** "PG-13 - Teens 13 or older" → "PG-13", "Rx - Hentai" → "Rx". */

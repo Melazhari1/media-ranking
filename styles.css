@@ -1352,3 +1352,12 @@ body:has(.bulk-bar) .toast-region { bottom: 6.5rem; }
     .theme-toggle { width: 34px; height: 34px; }
     .btn-add-header { padding: 0.5rem 0.7rem; }
 }
+
+/* --- MEDIA TYPES --- */
+.category-group { display: flex; flex-direction: column; gap: 0.6rem; }
+.category-group .checkbox-item:not(.category-group-title) { padding-left: 1rem; }
+.category-group-title { font-weight: 700; }
+.category-row { margin-bottom: 0.75rem; }
+.category-row-label { display: block; margin-bottom: 0.35rem; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); }
+.detail-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 1rem; }
+.detail-facts { margin-top: 0.75rem; }

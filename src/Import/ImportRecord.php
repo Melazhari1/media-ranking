@@ -2,6 +2,8 @@
 
 namespace App\Import;
 
+use App\Repository\DetailsRepository;
+
 /**
  * One normalized item read from an import file. All fields optional except title.
  * status uses MediaStatus values; score is "my rating" 0–10.
@@ -12,6 +14,7 @@ final class ImportRecord
         'title', 'year', 'category', 'status', 'score', 'public_score', 'score_source',
         'progress_current', 'progress_total', 'progress_unit', 'started_at', 'finished_at', 'rewatch_count',
         'external_source', 'external_id', 'notes', 'tags', 'genres', 'rating', 'synopsis',
+        'original_language', 'country', 'runtime_min', 'page_count', 'chapter_count', 'volume_count', 'isbn13', 'external_ids',
     ];
 
     public static function make(array $data, int $line): array
@@ -37,6 +40,14 @@ final class ImportRecord
         foreach (['started_at', 'finished_at'] as $f) {
             $r[$f] = self::date($r[$f]);
         }
+        foreach (DetailsRepository::fields() as $f) {
+            try {
+                $r[$f] = DetailsRepository::clean($f, $r[$f]);
+            } catch (\InvalidArgumentException) {
+                $r[$f] = null; // one bad value must not block the whole file
+            }
+        }
+        $r['external_ids'] = is_array($r['external_ids']) ? $r['external_ids'] : [];
         $r['line'] = $line;
         return $r;
     }

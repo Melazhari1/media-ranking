@@ -8,6 +8,7 @@ use App\Import\ImportService;
 use App\Import\Parsers;
 use App\Media\PosterStore;
 use App\Recommendation\RecommendationService;
+use App\Repository\DetailsRepository;
 use App\Services;
 use App\Stats\StatsService;
 use InvalidArgumentException;
@@ -125,6 +126,7 @@ final class ApiController
             'finished_year' => (int) ($q['finished_year'] ?? 0),
             'in_progress'   => !empty($q['in_progress']),
             'exclude_adult' => !empty($q['exclude_adult']),
+            'hide_extras'   => !empty($q['hide_extras']),
         ]);
     }
 
@@ -140,7 +142,7 @@ final class ApiController
 
     private function importService(): ImportService
     {
-        return new ImportService($this->s->pdo(), $this->media, $this->s->lookups(), $this->s->tags(), $this->s->genres(), $this->s->varDir());
+        return new ImportService($this->s->pdo(), $this->media, $this->s->lookups(), $this->s->tags(), $this->s->genres(), $this->s->details(), $this->s->varDir());
     }
 
     // ── reads ────────────────────────────────────────────────────────────────
@@ -169,6 +171,8 @@ final class ApiController
         $item['genres']      = $this->s->genres()->namesFor([$id])[$id] ?? [];
         $item['tags']        = $this->s->tags()->forMedia([$id])[$id] ?? [];
         $item['lists']       = $this->s->lists()->forMedia([$id])[$id] ?? [];
+        $item['details']     = $this->s->details()->get($id);
+        $item['external_ids'] = (object) ($this->s->details()->externalIds([$id])[$id] ?? []);
         $item['rewatch_log'] = $this->media->rewatchLog($id);
         $related = array_map(fn ($r) => array_intersect_key($r, array_flip([
             'id', 'title', 'image', 'year', 'status', 'categories', 'ratings', 'rating_label', 'public_score', 'score_source', 'score',
@@ -217,7 +221,7 @@ final class ApiController
     {
         $format = ($q['format'] ?? 'json') === 'csv' ? 'csv' : 'json';
         $filters = ($q['scope'] ?? 'all') === 'filtered' ? $this->filters($q) : [];
-        $export = new ExportService($this->media, $this->s->genres(), $this->s->tags());
+        $export = new ExportService($this->media, $this->s->genres(), $this->s->tags(), $this->s->details());
 
         $name = 'mmr-export-' . date('Ymd-His') . ".$format";
         header_remove('Content-Type');
@@ -425,6 +429,17 @@ final class ApiController
                     $meta['last_synced_at'] = date('Y-m-d H:i:s');
                 }
                 $this->media->updateMetadataFields($id, $meta);
+            }
+            $details = array_intersect_key($data, array_flip(DetailsRepository::fields()));
+            if ($details) {
+                $this->s->details()->save($id, $details);
+            }
+            if (array_key_exists('external_ids', $data)) {
+                $ids = is_array($data['external_ids']) ? $data['external_ids'] : json_decode((string) $data['external_ids'], true);
+                if (!is_array($ids)) {
+                    throw new HttpError(400, 'external_ids must be an object of source => id');
+                }
+                $this->s->details()->saveExternalIds($id, $ids);
             }
             if (array_key_exists('genres', $data)) {
                 $genres = is_array($data['genres']) ? $data['genres'] : (json_decode((string) $data['genres'], true) ?? array_map('trim', explode(',', (string) $data['genres'])));

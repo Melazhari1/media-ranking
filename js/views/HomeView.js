@@ -1,13 +1,13 @@
 // Home: sidebar filters, home rows, grid/list of media, pagination, bulk selection.
-import { api, filterQuery } from '../api.js?v=2.1.1';
-import { Icon, Pagination, StatusBadge } from '../components/common.js?v=2.1.1';
-import { MediaCard, MediaTable, Carousel } from '../components/cards.js?v=2.1.1';
-import { BulkBar } from '../components/bulk.js?v=2.1.1';
+import { api, filterQuery } from '../api.js?v=2.1.2';
+import { Icon, Pagination, StatusBadge } from '../components/common.js?v=2.1.2';
+import { MediaCard, MediaTable, Carousel } from '../components/cards.js?v=2.1.2';
+import { BulkBar } from '../components/bulk.js?v=2.1.2';
 import {
-    filters, prefs, lookups, hasActiveFilters, resetFilters, mediaVersion, openForm, modals, PAGE_SIZES, ui, emptyFilters,
-} from '../store.js?v=2.1.1';
-import { FILTER_STATUS_OPTIONS } from '../status.js?v=2.1.1';
-import { deleteWithUndo } from '../actions.js?v=2.1.1';
+    filters, activeFilters, prefs, lookups, categoryGroups, hasActiveFilters, resetFilters, mediaVersion, openForm, modals, PAGE_SIZES, ui, emptyFilters,
+} from '../store.js?v=2.1.2';
+import { FILTER_STATUS_OPTIONS } from '../status.js?v=2.1.2';
+import { deleteWithUndo } from '../actions.js?v=2.1.2';
 
 const { ref, reactive, computed, watch, onMounted } = Vue;
 
@@ -77,7 +77,7 @@ export const HomeView = {
             loading.value = true;
             error.value = '';
             try {
-                const res = await api('', { query: { ...filterQuery(filters), page: page.value, limit: prefs.pageSize, order_by: filters.orderBy } });
+                const res = await api('', { query: { ...filterQuery(activeFilters()), page: page.value, limit: prefs.pageSize, order_by: filters.orderBy } });
                 items.value = res.data;
                 total.value = res.pagination.total;
                 pages.value = res.pagination.pages;
@@ -100,7 +100,7 @@ export const HomeView = {
         const fetchRandom = async () => {
             loading.value = true;
             try {
-                const res = await api('random', { query: { ...filterQuery(filters), limit: 20 } });
+                const res = await api('random', { query: { ...filterQuery(activeFilters()), limit: 20 } });
                 items.value = res.data;
                 randomMode.value = true;
                 total.value = res.data.length;
@@ -116,7 +116,7 @@ export const HomeView = {
         const syncUrl = () => router.replace({ query: toQuery(filters, page.value) }).catch(() => {});
 
         let debounce = null;
-        watch(() => [filters.categoryIds, filters.ratingIds, filters.statuses, filters.tagIds, filters.listId, filters.finishedYear, filters.orderBy, prefs.pageSize],
+        watch(() => [filters.categoryIds, filters.ratingIds, filters.statuses, filters.tagIds, filters.listId, filters.finishedYear, filters.orderBy, prefs.pageSize, prefs.hideExtras],
             () => { page.value = 1; randomMode.value = false; syncUrl(); fetchPage(); }, { deep: true });
         watch(() => filters.keyword, () => {
             clearTimeout(debounce);
@@ -136,6 +136,13 @@ export const HomeView = {
             syncUrl();
             fetchPage();
             window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+        const groupIds = (g) => g.items.map(c => Number(c.id));
+        const groupChecked = (g) => groupIds(g).every(id => filters.categoryIds.includes(id));
+        const toggleCategoryGroup = (g) => {
+            const ids = groupIds(g);
+            const others = filters.categoryIds.filter(id => !ids.includes(id));
+            filters.categoryIds = groupChecked(g) ? others : [...others, ...ids];
         };
         const doReset = () => { resetFilters(); };
         const toggleGroup = (g) => { openGroup.value = openGroup.value === g ? null : g; };
@@ -168,7 +175,7 @@ export const HomeView = {
         return {
             items, loading, error, page, total, pages, randomMode, openGroup, rows, reco, showRows, heading,
             filters, prefs, lookups, ui, modals, SORT_OPTIONS, PAGE_SIZES, FILTER_STATUS_OPTIONS, thisYear,
-            ratingLabel, categoryLabel, statusLabelText, tagLabel,
+            categoryGroups, groupChecked, toggleCategoryGroup, ratingLabel, categoryLabel, statusLabelText, tagLabel,
             selecting, selected, selectedItems,
             fetchRandom, exitRandom, changePage, doReset, toggleGroup, openForm, onDelete,
             toggleSelect, selectAllOnPage, clearSelection, stopSelecting, addToList, hasActiveFilters,
@@ -208,9 +215,14 @@ export const HomeView = {
                 <button type="button" class="dropdown-toggle" :class="{ open: openGroup === 'categories' }" :aria-expanded="openGroup === 'categories'" @click="toggleGroup('categories')">
                     <span>{{ categoryLabel }}</span><span class="dropdown-arrow">▾</span></button>
                 <div class="checkbox-group dropdown-panel" v-show="openGroup === 'categories'">
-                    <label v-for="cat in lookups.categories" :key="cat.id" class="checkbox-item">
-                        <input type="checkbox" :value="Number(cat.id)" v-model="filters.categoryIds"> {{ cat.name }}
-                    </label>
+                    <div v-for="g in categoryGroups" :key="g.label" class="category-group" role="group" :aria-label="g.label">
+                        <label class="checkbox-item category-group-title">
+                            <input type="checkbox" :checked="groupChecked(g)" @change="toggleCategoryGroup(g)"> {{ g.label }}
+                        </label>
+                        <label v-for="cat in g.items" :key="cat.id" class="checkbox-item">
+                            <input type="checkbox" :value="Number(cat.id)" v-model="filters.categoryIds"> {{ cat.name }}
+                        </label>
+                    </div>
                 </div>
             </div>
 
@@ -247,6 +259,10 @@ export const HomeView = {
             <label class="checkbox-item filter-check">
                 <input type="checkbox" :checked="filters.finishedYear === thisYear" @change="filters.finishedYear = $event.target.checked ? thisYear : 0">
                 Finished this year
+            </label>
+            <label class="checkbox-item filter-check" title="Titles in your list, or a category you choose above, are always shown">
+                <input type="checkbox" v-model="prefs.hideExtras">
+                Hide music videos, CMs and PVs
             </label>
 
             <div class="sidebar-actions">

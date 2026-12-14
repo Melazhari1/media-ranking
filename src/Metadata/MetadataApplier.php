@@ -3,6 +3,7 @@
 namespace App\Metadata;
 
 use App\Media\PosterStore;
+use App\Repository\DetailsRepository;
 use App\Repository\GenreRepository;
 use App\Repository\LookupRepository;
 use PDO;
@@ -22,6 +23,7 @@ final class MetadataApplier
         private LookupRepository $lookups,
         private GenreRepository $genres,
         private PosterStore $posters,
+        private DetailsRepository $details,
     ) {
     }
 
@@ -89,6 +91,16 @@ final class MetadataApplier
                 $this->genres->sync($mediaId, $m->genres);
                 $set['genres'] = true;
             }
+        }
+        if ($this->details->save($mediaId, $m->details, $onlyMissing)) {
+            $set['details'] = true;
+        }
+        $ids = $m->externalIds;
+        if (!isset($set['external_id']) && $row['external_source'] !== $m->externalSource) {
+            $ids[$m->externalSource] = $m->externalId; // already linked to another site: keep both
+        }
+        if ($ids) {
+            $this->details->saveExternalIds($mediaId, $ids);
         }
         unset($set['last_synced_at'], $set['score_mal']);
         return array_keys($set);

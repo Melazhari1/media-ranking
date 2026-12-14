@@ -1,7 +1,8 @@
 // Status metadata shared by badges, filters, forms, bulk actions and stats.
 // Stored values are the display strings already in the DB; "group" drives colour.
 
-export const READING_CATEGORIES = ['book', 'manga', 'light novel', 'novel', 'manhwa', 'manhua'];
+// Same names as the comic and book types in src/Domain/MediaType.php (checked by MediaTypeTest).
+export const READING_CATEGORIES = ['manga', 'manhwa', 'manhua', 'comic', 'book', 'novel', 'light novel', 'web novel', 'nonfiction'];
 
 export const GROUPS = {
     plan:       { label: 'Plan' },

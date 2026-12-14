@@ -1,11 +1,11 @@
 // Media card (grid), table (list view), mini card + carousel (home rows).
-import { Icon, StatusBadge } from './common.js?v=2.1.1';
+import { Icon, StatusBadge } from './common.js?v=2.1.2';
 import {
     formatPublicScore, publicScoreTitle, categoryName, posterUrl, isAdult, mediaPath,
     progressLabel, progressPct, myScore,
-} from '../format.js?v=2.1.1';
-import { cycleStatus, saveScore, progressPlusOne } from '../actions.js?v=2.1.1';
-import { prefs } from '../store.js?v=2.1.1';
+} from '../format.js?v=2.1.2';
+import { cycleStatus, saveScore, progressPlusOne } from '../actions.js?v=2.1.2';
+import { prefs } from '../store.js?v=2.1.2';
 
 const { ref, computed } = Vue;
 
