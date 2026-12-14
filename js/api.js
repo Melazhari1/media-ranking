@@ -21,7 +21,8 @@ export function buildQuery(query = {}) {
 
 export async function api(action = '', { method = 'GET', query = {}, body, form } = {}) {
     const params = buildQuery({ action, ...query });
-    const opts = { method, headers: { Accept: 'application/json' } };
+    // X-MMR-Request: the server refuses writes without it (src/Security/RequestGuard.php).
+    const opts = { method, headers: { Accept: 'application/json', 'X-MMR-Request': '1' } };
     if (form) {
         opts.body = form;
     } else if (body !== undefined) {
@@ -33,6 +34,11 @@ export async function api(action = '', { method = 'GET', query = {}, body, form 
         res = await fetch('api.php?' + params.toString(), opts);
     } catch {
         throw new ApiError('Network error — check your connection.');
+    }
+    if (res.status === 401) {
+        // Signed out or expired: sign in, then come back to this page.
+        location.assign('login.php?next=' + encodeURIComponent(location.pathname + location.search));
+        throw new ApiError('Sign in required', 401);
     }
     let data = null;
     try {

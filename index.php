@@ -5,13 +5,23 @@
 
 require_once __DIR__ . '/bootstrap.php';
 
+use App\Security\Auth;
 use App\Services;
 
-const ASSET_VERSION = '2.1.0'; // keep in sync with the ?v= used by the JS imports
+const ASSET_VERSION = '2.1.1'; // keep in sync with the ?v= used by the JS imports
 
 $h = static fn ($s) => htmlspecialchars((string) $s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
 $base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/') . '/';
+
+// Nothing is shown before sign-in, not even page titles.
+$auth = Auth::fromGlobals();
+header('Cache-Control: private, no-cache');
+if (!$auth->isAllowed()) {
+    header('Location: ' . $base . 'login.php?next=' . rawurlencode((string) ($_SERVER['REQUEST_URI'] ?? $base)), true, 302);
+    exit;
+}
+
 $path = '/' . ltrim(substr((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), strlen($base)), '/');
 $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https' ? 'https' : 'http';
 $origin = $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost');
@@ -50,6 +60,8 @@ $canonical = $origin . $base . ltrim($path, '/');
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <base href="<?= $h($base) ?>">
+    <?php if ($auth->hasPassword()): ?><meta name="mmr-signed-in" content="1"><?php endif; ?>
+
     <title><?= $h($title) ?></title>
     <meta name="description" content="<?= $h($description) ?>">
     <meta name="robots" content="noindex, nofollow">

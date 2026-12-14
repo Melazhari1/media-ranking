@@ -1,15 +1,15 @@
 // Detail page: /media/:id-slug — replaces the old Infos modal.
-import { api } from '../api.js?v=2.1.0';
-import { Icon, StatusBadge, Modal } from '../components/common.js?v=2.1.0';
-import { Carousel } from '../components/cards.js?v=2.1.0';
-import { TagInput } from '../components/forms.js?v=2.1.0';
-import { openForm, mediaVersion, showToast, ui, loadTags, bumpMedia } from '../store.js?v=2.1.0';
-import { statusOptionsFor, statusLabel, statusGroup } from '../status.js?v=2.1.0';
+import { api } from '../api.js?v=2.1.1';
+import { Icon, StatusBadge, Modal } from '../components/common.js?v=2.1.1';
+import { Carousel } from '../components/cards.js?v=2.1.1';
+import { TagInput } from '../components/forms.js?v=2.1.1';
+import { openForm, mediaVersion, showToast, ui, loadTags, bumpMedia } from '../store.js?v=2.1.1';
+import { statusOptionsFor, statusLabel, statusGroup } from '../status.js?v=2.1.1';
 import {
     posterUrl, isAdult, slugify, formatPublicScore, publicScoreTitle, categoryName, progressLabel, progressPct,
     formatDate, unitPlural, todayIso,
-} from '../format.js?v=2.1.0';
-import { setStatus, saveScore, progressPlusOne, completeItem, deleteWithUndo } from '../actions.js?v=2.1.0';
+} from '../format.js?v=2.1.1';
+import { setStatus, saveScore, progressPlusOne, completeItem, deleteWithUndo } from '../actions.js?v=2.1.1';
 
 const { ref, computed, watch, onMounted, onBeforeUnmount } = Vue;
 

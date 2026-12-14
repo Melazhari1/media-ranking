@@ -1,9 +1,9 @@
 // Add/Edit form with metadata auto-fill, and the tag input.
-import { api } from '../api.js?v=2.1.0';
-import { Modal, Icon } from './common.js?v=2.1.0';
-import { lookups, categoryName, modals, showToast, bumpMedia, loadTags } from '../store.js?v=2.1.0';
-import { statusOptionsFor, statusForCategory } from '../status.js?v=2.1.0';
-import { SCORE_SOURCES, posterUrl } from '../format.js?v=2.1.0';
+import { api } from '../api.js?v=2.1.1';
+import { Modal, Icon } from './common.js?v=2.1.1';
+import { lookups, categoryName, modals, showToast, bumpMedia, loadTags } from '../store.js?v=2.1.1';
+import { statusOptionsFor, statusForCategory } from '../status.js?v=2.1.1';
+import { SCORE_SOURCES, posterUrl } from '../format.js?v=2.1.1';
 
 const { ref, reactive, computed, watch, onMounted } = Vue;
 

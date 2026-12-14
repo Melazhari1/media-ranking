@@ -1,9 +1,9 @@
 // Sticky bulk-action bar (selection mode). One batch endpoint for every operation.
-import { api } from '../api.js?v=2.1.0';
-import { Icon, Modal } from './common.js?v=2.1.0';
-import { TagInput } from './forms.js?v=2.1.0';
-import { lookups, ui, confirmDialog, showToast, bumpMedia, loadTags } from '../store.js?v=2.1.0';
-import { STATUSES } from '../status.js?v=2.1.0';
+import { api } from '../api.js?v=2.1.1';
+import { Icon, Modal } from './common.js?v=2.1.1';
+import { TagInput } from './forms.js?v=2.1.1';
+import { lookups, ui, confirmDialog, showToast, bumpMedia, loadTags } from '../store.js?v=2.1.1';
+import { STATUSES } from '../status.js?v=2.1.1';
 
 const { ref, computed } = Vue;
 

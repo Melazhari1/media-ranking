@@ -1,8 +1,8 @@
 // Import/Export, "Pick one for me", and Add-to-list modals.
-import { api, exportUrl, filterQuery } from '../api.js?v=2.1.0';
-import { Modal, Icon, StatusBadge } from './common.js?v=2.1.0';
-import { filters, hasActiveFilters, showToast, bumpMedia, lookups, loadLists } from '../store.js?v=2.1.0';
-import { posterUrl, isAdult, mediaPath, formatPublicScore, categoryName } from '../format.js?v=2.1.0';
+import { api, exportUrl, filterQuery } from '../api.js?v=2.1.1';
+import { Modal, Icon, StatusBadge } from './common.js?v=2.1.1';
+import { filters, hasActiveFilters, showToast, bumpMedia, lookups, loadLists } from '../store.js?v=2.1.1';
+import { posterUrl, isAdult, mediaPath, formatPublicScore, categoryName } from '../format.js?v=2.1.1';
 
 const { ref, computed, onMounted } = Vue;
 

@@ -5,57 +5,15 @@ namespace App\Tests\Integration;
 /**
  * End-to-end tests of api.php through PHP's built-in web server, against the _test database.
  */
-final class ApiTest extends DatabaseTestCase
+final class ApiTest extends WebTestCase
 {
-    private static $server;
-    private static int $port;
-
-    public static function setUpBeforeClass(): void
-    {
-        self::$port = random_int(18000, 18999);
-        $root = dirname(__DIR__, 2);
-        $env  = ['MMR_VAR_DIR' => sys_get_temp_dir() . '/mmr-api-var-' . getmypid(), 'MMR_MEDIA_DIR' => sys_get_temp_dir() . '/mmr-api-media-' . getmypid()] + getenv();
-        self::$server = proc_open(
-            [PHP_BINARY, '-S', '127.0.0.1:' . self::$port, '-t', $root],
-            [1 => ['file', sys_get_temp_dir() . '/mmr-test-server.log', 'a'], 2 => ['file', sys_get_temp_dir() . '/mmr-test-server.log', 'a']],
-            $pipes,
-            $root,
-            $env
-        );
-        // Wait for the server to accept connections.
-        for ($i = 0; $i < 50; $i++) {
-            if (@fsockopen('127.0.0.1', self::$port)) {
-                return;
-            }
-            usleep(100_000);
-        }
-        self::fail('Built-in server did not start');
-    }
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        // The DB is reset directly between tests, so drop the server's cached aggregates too.
-        foreach (glob(sys_get_temp_dir() . '/mmr-api-var-' . getmypid() . '/cache/*/*.json') ?: [] as $f) {
-            unlink($f);
-        }
-    }
-
-    public static function tearDownAfterClass(): void
-    {
-        if (is_resource(self::$server)) {
-            proc_terminate(self::$server);
-            proc_close(self::$server);
-        }
-    }
-
     /** multipart/form-data POST with one file field. */
     private function upload(string $query, string $field, string $filename, string $content, array $fields = []): array
     {
         $tmp = tempnam(sys_get_temp_dir(), 'up');
         file_put_contents($tmp, $content);
         $ch = curl_init('http://127.0.0.1:' . self::$port . '/api.php' . $query);
-        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true,
+        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => self::headers(),
             CURLOPT_POSTFIELDS => $fields + [$field => new \CURLFile($tmp, 'application/octet-stream', $filename)]]);
         $body = curl_exec($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
@@ -68,7 +26,7 @@ final class ApiTest extends DatabaseTestCase
     {
         $ctx = stream_context_create(['http' => [
             'method'        => $method,
-            'header'        => $json !== null ? "Content-Type: application/json\r\n" : '',
+            'header'        => implode("\r\n", array_merge(self::headers(), $json !== null ? ['Content-Type: application/json'] : [])),
             'content'       => $json !== null ? json_encode($json) : '',
             'ignore_errors' => true,
         ]]);
@@ -230,7 +188,7 @@ final class ApiTest extends DatabaseTestCase
     {
         $this->insertRaw(['title' => 'Exported', 'status' => 'Watched']);
         $this->insertRaw(['title' => 'Filtered out']);
-        $ctx = stream_context_create(['http' => ['ignore_errors' => true]]);
+        $ctx = stream_context_create(['http' => ['ignore_errors' => true, 'header' => implode("\r\n", self::headers())]]);
         $body = file_get_contents('http://127.0.0.1:' . self::$port . '/api.php?action=export&format=csv&scope=filtered&statuses=Watched', false, $ctx);
         self::assertStringContainsString('attachment;', implode("\n", $http_response_header));
         self::assertStringContainsString('Exported', $body);
@@ -308,7 +266,7 @@ final class ApiTest extends DatabaseTestCase
         $fav = $this->insertRaw(['title' => 'Public fav', 'status' => 'Watched', 'score' => 9, 'infos' => 'hidden note', 'image' => 'nope.jpg']);
         $hidden = $this->insertRaw(['title' => 'Not shown', 'status' => 'Plan to Watch']);
 
-        $ctx = stream_context_create(['http' => ['ignore_errors' => true]]);
+        $ctx = stream_context_create(['http' => ['ignore_errors' => true, 'header' => implode("\r\n", self::headers())]]);
         $url = 'http://127.0.0.1:' . self::$port . '/public.php?u=fan_1';
         file_get_contents($url, false, $ctx);
         self::assertStringContainsString('404', $http_response_header[0], 'profile disabled by default');

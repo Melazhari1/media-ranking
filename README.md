@@ -21,6 +21,23 @@ php bin/console migrations:migrate
 
 Bump the `?v=` query string in `index.html` / `app.js` imports on each deploy so browsers fetch new files.
 
+## Sign-in and security
+
+```bash
+php bin/console app:set-password     # asks twice, stores only a hash in .env.local
+```
+
+- **Run it once on every server.** Until a password is set, the app only answers requests from the same
+  machine (`localhost`); everyone else gets "No password set". Changing the password signs out all devices.
+- You stay signed in for 30 days. Sign out from Settings. 5 wrong passwords block an IP address for 15 minutes.
+- `index.php` and `api.php` need the sign-in; `/u/{username}` (opt-in public profile) does not.
+- Poster files in `medias/` are served directly by the web server, without the sign-in. Add Basic auth (see
+  "Public profile") if they must be private too.
+- Every API write needs the header `X-MMR-Request: 1` (sent by `js/api.js`) and must come from the same origin,
+  otherwise it is refused with 403. This stops other websites from acting through your browser.
+- `.htaccess` refuses every dot-file and dot-folder (`.git`, `.env`…). Check after each deploy that
+  `/.git/config` answers 403.
+
 ## Database migrations (Doctrine Migrations)
 
 Every schema change is a reversible migration in `migrations/`.
@@ -228,7 +245,7 @@ Routes: `/` (filters are kept in the URL: `?q=&cat=&status=&tag=&list=&finished=
 (they must all match, otherwise a module loads twice with separate state):
 
 ```bash
-grep -rl "v=2.1.0" app.js js index.php | xargs sed -i "s/v=2\.1\.0/v=2.1.1/g"
+grep -rl "v=2.1.1" app.js js login.php | xargs sed -i "s/v=2\.1\.1/v=2.1.2/g"
 ```
 
 UI preferences in `localStorage`: `theme`, `mmr.viewMode` (grid/list), `mmr.pageSize`, `mmr.collapsedRows`.
@@ -244,7 +261,7 @@ your top 10 and lists marked public, never your notes or adult (Rx) items unless
 `/u/{username}/og.png` (`og.php`) is a 1200×630 Open Graph card with your top posters, cached for an hour.
 Set `OG_FONT=/path/to/font.ttf` in `.env` if the server has no DejaVu/Liberation font (a built-in fallback is used otherwise).
 
-If the site is protected with basic auth, keep the app private but let the profile through — in the
+The built-in sign-in already leaves the profile public. If you also protect the site with basic auth, keep the app private but let the profile through — in the
 production `.htaccess` (Apache 2.4; adjust the path prefix if MMR is installed in a sub-folder):
 
 ```apache

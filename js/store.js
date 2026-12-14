@@ -1,5 +1,5 @@
 // Shared reactive state: preferences (persisted), lookups, filters and global UI (toast, confirm, modals).
-import { api } from './api.js?v=2.1.0';
+import { api } from './api.js?v=2.1.1';
 
 const { reactive, watch, ref } = Vue;
 

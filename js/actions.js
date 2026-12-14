@@ -1,8 +1,8 @@
 // Item actions shared by cards, table rows and the detail page.
-import { api } from './api.js?v=2.1.0';
-import { showToast, confirmDialog, bumpMedia } from './store.js?v=2.1.0';
-import { nextQuickStatus, statusLabel, statusOptionsFor } from './status.js?v=2.1.0';
-import { unitPlural } from './format.js?v=2.1.0';
+import { api } from './api.js?v=2.1.1';
+import { showToast, confirmDialog, bumpMedia } from './store.js?v=2.1.1';
+import { nextQuickStatus, statusLabel, statusOptionsFor } from './status.js?v=2.1.1';
+import { unitPlural } from './format.js?v=2.1.1';
 
 const fail = (e) => showToast(e?.message || 'Something went wrong');
 

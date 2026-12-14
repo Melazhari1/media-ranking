@@ -1,9 +1,9 @@
 // /stats dashboard — one aggregated, cached endpoint.
-import { api } from '../api.js?v=2.1.0';
-import { Icon } from '../components/common.js?v=2.1.0';
-import { GROUPS, GROUP_ORDER } from '../status.js?v=2.1.0';
-import { formatNumber, unitPlural } from '../format.js?v=2.1.0';
-import { mediaVersion } from '../store.js?v=2.1.0';
+import { api } from '../api.js?v=2.1.1';
+import { Icon } from '../components/common.js?v=2.1.1';
+import { GROUPS, GROUP_ORDER } from '../status.js?v=2.1.1';
+import { formatNumber, unitPlural } from '../format.js?v=2.1.1';
+import { mediaVersion } from '../store.js?v=2.1.1';
 
 const { ref, reactive, computed, onMounted, watch } = Vue;
 

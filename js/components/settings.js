@@ -1,7 +1,7 @@
 // Settings: opt-in public profile.
-import { api } from '../api.js?v=2.1.0';
-import { Modal } from './common.js?v=2.1.0';
-import { showToast } from '../store.js?v=2.1.0';
+import { api } from '../api.js?v=2.1.1';
+import { Modal } from './common.js?v=2.1.1';
+import { showToast } from '../store.js?v=2.1.1';
 
 const { ref, reactive, computed, onMounted } = Vue;
 
@@ -44,7 +44,8 @@ export const SettingsModal = {
                 showToast('Could not copy — select the link instead.');
             }
         };
-        return { s, loading, busy, error, profileUrl, save, copy };
+        const signedIn = !!document.querySelector('meta[name="mmr-signed-in"]');
+        return { s, loading, busy, error, profileUrl, save, copy, signedIn };
     },
     template: `
     <Modal title="Settings" labelledby="settings-title" @close="$emit('close')">
@@ -74,6 +75,10 @@ export const SettingsModal = {
                 <p class="form-hint warn">If the site is behind a password (basic auth), allow <code>/u/</code> without it — see README "Public profile".</p>
             </fieldset>
             <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+        </form>
+        <form v-if="signedIn" method="post" action="login.php">
+            <input type="hidden" name="logout" value="1">
+            <button class="link-btn">Sign out</button>
         </form>
         <template #footer>
             <button class="btn-cancel" @click="$emit('close')">Cancel</button>

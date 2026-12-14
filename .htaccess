@@ -5,6 +5,9 @@ Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
+    # Never serve dot-files or dot-folders (.git, .env…), except .well-known (HTTPS certificates)
+    RewriteRule (^|/)\.(?!well-known(/|$)) - [F,L]
+
     # Never serve internals
     RewriteRule ^(src|vendor|var|migrations|tests|bin|node_modules)(/|$) - [F,L]
     RewriteRule ^(composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml\.dist|eslint\.config\.mjs|config\.php|bootstrap\.php|Database\.php|MediaManager\.php|import_anime\.php|add_status_column\.php|README\.md|top_anime\.ndjson|\.env.*)$ - [F,L]

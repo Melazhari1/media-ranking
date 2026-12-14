@@ -1,13 +1,13 @@
 // Home: sidebar filters, home rows, grid/list of media, pagination, bulk selection.
-import { api, filterQuery } from '../api.js?v=2.1.0';
-import { Icon, Pagination, StatusBadge } from '../components/common.js?v=2.1.0';
-import { MediaCard, MediaTable, Carousel } from '../components/cards.js?v=2.1.0';
-import { BulkBar } from '../components/bulk.js?v=2.1.0';
+import { api, filterQuery } from '../api.js?v=2.1.1';
+import { Icon, Pagination, StatusBadge } from '../components/common.js?v=2.1.1';
+import { MediaCard, MediaTable, Carousel } from '../components/cards.js?v=2.1.1';
+import { BulkBar } from '../components/bulk.js?v=2.1.1';
 import {
     filters, prefs, lookups, hasActiveFilters, resetFilters, mediaVersion, openForm, modals, PAGE_SIZES, ui, emptyFilters,
-} from '../store.js?v=2.1.0';
-import { FILTER_STATUS_OPTIONS } from '../status.js?v=2.1.0';
-import { deleteWithUndo } from '../actions.js?v=2.1.0';
+} from '../store.js?v=2.1.1';
+import { FILTER_STATUS_OPTIONS } from '../status.js?v=2.1.1';
+import { deleteWithUndo } from '../actions.js?v=2.1.1';
 
 const { ref, reactive, computed, watch, onMounted } = Vue;
 
